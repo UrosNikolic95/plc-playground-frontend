@@ -52,6 +52,25 @@ const MIS=[
   ['Green lamp lights while the conveyor runs',s=>s.t().lamp],
   ['No short circuits',s=>!s.t().short],
   ['Every cabinet part mounted, nothing colliding',s=>s.clean()]]},
+ {id:'m5',name:'Mission 5: Hardwired emergency stop',budget:2050,brief:'A PLC can hang with an output stuck on, so an emergency stop must never rely on the program alone. Feed +24 V through E-stop S3 into the spare red distribution block; from there to input I0.2 and to the coil of safety relay K2. Put K2\'s contact 11–14 between output Q0.0 and contactor coil K1 A1, so hitting the E-stop drops the conveyor even if Q0.0 stays on. Earth the conveyor, keep Start (I0.0) and Stop (I0.1) working, and light red lamp H2 from Q0.2 while the E-stop is pressed.',checks:[
+  ['24 V supply live, PLC powered and in RUN',s=>s.t().psu&&s.t().cpu&&SIM.run&&!!PROG.fn],
+  ['Pressing Start runs the conveyor, Stop halts it',s=>s.t().start&&s.t().stop],
+  ['E-stop halts it, and it stays off after reset',s=>s.t().estop],
+  ['E-stop cuts the contactor in hardware, even with Q0.0 stuck on',s=>s.t().hard],
+  ['Conveyor motor earthed (PE)',s=>s.t().pe],
+  ['Red lamp lights while the E-stop is pressed',s=>s.t().alarm],
+  ['No short circuits',s=>!s.t().short],
+  ['Every cabinet part mounted, nothing colliding',s=>s.clean()]]},
+ {id:'m6',name:'Mission 6: Debug a faulty conveyor',budget:2000,brief:'Debugging. This conveyor was commissioned in a hurry. The ticket says: it will not start, the green lamp never lights, and when it was forced on the belt ran backwards. The safety inspector also flagged it. Design: I0.0 Start (NO), I0.1 Stop (NC), I0.2 E-stop (NC); Q0.0 contactor K1, Q0.1 green lamp H1. Nothing needs adding: find the four faults in the wiring and the program and fix them. In Operate, watch the I/O list while you press buttons, select parts to see their wiring, and read the connection check.',checks:[
+  ['24 V supply live, PLC powered and in RUN',s=>s.t().psu&&s.t().cpu&&SIM.run&&!!PROG.fn],
+  ['Pressing Start runs the conveyor',s=>s.t().start],
+  ['The belt runs forwards',s=>s.t().fwd],
+  ['Pressing Stop halts it',s=>s.t().stop],
+  ['E-stop halts it, and it stays off after reset',s=>s.t().estop],
+  ['Green lamp lights while the conveyor runs',s=>s.t().lamp],
+  ['Conveyor motor earthed (PE)',s=>s.t().pe],
+  ['No short circuits',s=>!s.t().short],
+  ['Every cabinet part mounted, nothing colliding',s=>s.clean()]]},
  {id:'free',name:'Free build',budget:0,brief:'No brief, no budget. Build, wire and program whatever machine you like.',checks:[
   ['Every cabinet part mounted, nothing colliding',s=>s.clean()],
   ['Connection check finds no errors',s=>s.errs()===0],
@@ -93,7 +112,16 @@ const START={
   wires:([['20.c','13.13'],['13.14','7.c0'],['20.d','14.BN'],['21.c','14.BU'],['14.BK','7.c1'],['20.e','15.BN'],['21.d','15.BU'],['15.BK','7.c2'],['20.f','17.BN'],['21.e','17.BU'],['17.BK','7.c3'],
    ['8.c0','11.A1'],['21.f','29.a'],['29.b','11.A2'],['22.c','11.1'],['4.4','11.3'],['4.6','11.5'],['11.2','18.U'],['11.4','18.V'],['11.6','18.W'],['23.c','18.PE'],
    ['8.c1','24.X1'],['29.c','24.X2'],['8.c2','19.A1'],['29.d','19.A2'],['8.c3','25.X1'],['29.e','25.X2']])};
- for(const k of['ex1','ex2','ex3','ex4'])START[k].wires=wl(START[k].items,START[k].wires);
+ // Mission 5: mounted, mains and motor power wired; the safety circuit, earth and red lamp are the task.
+ START.m5={prog:CONVPROG+'// Q0.2 red lamp H2: light it while the E-stop is pressed\n',items:[...B(),mk(11,'cont',60,288),mk(18,'rel',130,293),mk(19,'distR',160,301),mk(13,'pb',120,150),mk(14,'pbs',180,150),mk(15,'estop',240,146),mk(16,'lampG',330,150),mk(24,'lampR',380,150),mk(17,'conv',560,180)],
+  wires:[['22.c','11.1'],['4.4','11.3'],['4.6','11.5'],['11.2','17.U'],['11.4','17.V'],['11.6','17.W']]};
+ // Mission 6: complete but with four planted faults: Stop on I0.3 instead of I0.1, motor V and W
+ // swapped, conveyor PE missing, and the lamp driven from Q0.2 in the program.
+ START.m6={prog:'// Conveyor start/stop with e-stop\n// I0.0 Start (NO)  I0.1 Stop (NC)  I0.2 E-stop (NC)\n// Q0.0 contactor of the conveyor  Q0.1 green lamp\nQ0.0 = (I0.0 OR Q0.0) AND I0.1 AND I0.2\nQ0.1 = Q0.2\n',
+  items:[...B(),mk(11,'cont',60,288),mk(13,'pb',120,150),mk(14,'pbs',180,150),mk(15,'estop',240,146),mk(16,'lampG',330,150),mk(17,'conv',560,180)],
+  wires:[['20.c','13.13'],['13.14','7.c0'],['20.d','14.11'],['14.12','7.c3'],['20.e','15.11'],['15.12','7.c2'],['8.c0','11.A1'],['21.c','11.A2'],
+   ['22.c','11.1'],['4.4','11.3'],['4.6','11.5'],['11.2','17.U'],['11.4','17.W'],['11.6','17.V'],['8.c1','16.X1'],['21.d','16.X2']]};
+ for(const k of['ex1','ex2','ex3','ex4','m5','m6'])START[k].wires=wl(START[k].items,START[k].wires);
 }
 
 /* ---------- host: names, prices, help text and briefs come from the backend catalog ---------- */
@@ -235,19 +263,22 @@ function step(st,dt){
  return r;
 }
 function runTest(){
- const f=t=>items.find(i=>i.t===t),pb=f('pb'),ps=f('pbs'),es=f('estop'),cv=f('conv')||f('motor'),lp=f('lampG');
+ const f=t=>items.find(i=>i.t===t),pb=f('pb'),ps=f('pbs'),es=f('estop'),cv=f('conv')||f('motor'),lp=f('lampG'),lr=f('lampR');
  const st={press:{},q:{},m:{},tim:{},run:SIM.run};let r=solve(st);
  const out={psu:Object.values(r.psu).some(Boolean),cpu:!!(AM.cpu&&r.cpu[AM.cpu]),short:r.short};
  if(!pb||!cv)return out;
- const run=n=>{for(let k=0;k<n;k++)r=step(st,100)},mot=()=>!!r.mot[cv.id],lamp=()=>!!(lp&&r.en[lp.id]);
+ const run=n=>{for(let k=0;k<n;k++)r=step(st,100)},mot=()=>!!r.mot[cv.id],lamp=()=>!!(lp&&r.en[lp.id]),red=()=>!!(lr&&r.en[lr.id]);
+ const pe=!!r.lab(cv.id+'.PE')?.has('PE');
  const tap=i=>{if(i){st.press[i.id]=1;run(3);st.press[i.id]=0}run(4)};
  run(3);const idle=!mot();
- tap(pb);const s1=idle&&mot(),l1=lamp();
+ tap(pb);const s1=idle&&mot(),l1=lamp(),fwd=s1&&r.mot[cv.id]===1;
  tap(ps);const s2=s1&&!!ps&&!mot(),l2=!lamp();
  tap(pb);const s3=mot();
- if(es)st.press[es.id]=1;run(4);const e1=s3&&!!es&&!mot();
- if(es)st.press[es.id]=0;run(4);const e2=!mot();
- return{...out,start:s1,stop:s2,estop:e1&&e2,lamp:s1&&l1&&l2&&!!lp};
+ // Hardware cut: hit the E-stop but hold the outputs as they are, as if the PLC had hung.
+ const hard=s3&&!!es&&!solve({...st,press:{...st.press,[es.id]:1}}).mot[cv.id];
+ if(es)st.press[es.id]=1;run(4);const e1=s3&&!!es&&!mot(),a1=red();
+ if(es)st.press[es.id]=0;run(4);const e2=!mot(),a2=!red();
+ return{...out,start:s1,stop:s2,estop:e1&&e2,lamp:s1&&l1&&l2&&!!lp,fwd,pe,hard,alarm:e1&&a1&&a2};
 }
 
 /* ---------- snapping ---------- */
@@ -519,6 +550,8 @@ function status(t){
 
 function save(){S.saves[S.mid]={items:items.map(({id,t,x,y,o})=>({id,t,x,y,o})),wires:wires.map(w=>({...w})),prog:$('prog').value,run:SIM.run};host.save(S.mid,S.saves[S.mid])}
 function push(){undo.push(JSON.stringify({items,wires}));if(undo.length>80)undo.shift()}
+// Puts the tool down without sync(), whose save() would write the build being replaced over the new one.
+function dropTool(){tool=null;for(const b of root.querySelectorAll('.tool'))b.setAttribute('aria-pressed','false');world.classList.remove('placing');showGhost(null,{})}
 function setTool(t){tool=t;for(const b of root.querySelectorAll('.tool'))b.setAttribute('aria-pressed',b.dataset.t===tool);world.classList.toggle('placing',!!tool);if(!tool)showGhost(null,{});else{sel=null;if(mode!=='build')setMode('build')}sync()}
 function setMode(m){mode=m;wStart=null;selW=null;rub.style.display='none';
  root.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m));
@@ -640,7 +673,7 @@ $('verdict').addEventListener('click',e=>{const b=e.target.closest('[data-next]'
 $('props').addEventListener('input',e=>{const i=byId(sel);if(!i||!i.o)return;const id=e.target.id,v=+e.target.value;if(id==='pr-lv')i.o.lv=v;else if(id==='pr-out')i.o.out=v;else if(id==='pr-rt')i.o.rt=v;else return;R=solve(SIM);paint()});
 $('props').addEventListener('change',e=>{const i=byId(sel);if(!i||!i.o)return;const id=e.target.id;if(id==='pr-ea'||id==='pr-eb'){const[v,at]=e.target.value.split(':');i.o[id==='pr-ea'?'a':'b']=v?{tk:+v,at}:null}if(id==='pr-inv')i.o.inv=e.target.value==='1';sync()});
 $('props').addEventListener('click',e=>{const b=e.target.closest('[data-md]'),i=byId(sel);if(b&&i&&i.o){i.o.md=b.dataset.md;sync()}});
-$('restart').onclick=()=>{delete S.saves[S.mid];host.reset(S.mid);setTool(null);load(S.mid)};
+$('restart').onclick=()=>{dropTool();delete S.saves[S.mid];host.reset(S.mid);load(S.mid)};
 $('wchk').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!b.dataset.id)return;sel=+b.dataset.id;selW=null;sync();const el=els.get(sel);if(el)el.scrollIntoView({block:'center',behavior:'smooth'})});
 $('runbtn').onclick=()=>{SIM.run=!SIM.run;SIM.q={};R=solve(SIM);paint();panel();save()};
 $('dl').onclick=()=>{loadProg();R=solve(SIM);paint();panel();save()};
@@ -661,7 +694,7 @@ return{
  destroy(){clearInterval(timer);cancelAnimationFrame(raf);ro.disconnect();offs.forEach(f=>f())},
  snapshot(){save();return{mid:S.mid,data:S.saves[S.mid]}},
  mid(){return S.mid},
- setSave(mid,data){if(data)S.saves[mid]=data;else delete S.saves[mid];if(S.mid===mid){verSig='';setTool(null);load(mid)}},
+ setSave(mid,data){if(data)S.saves[mid]=data;else delete S.saves[mid];if(S.mid===mid){verSig='';dropTool();load(mid)}},
  setProgress(p){PRG=p||{};drawMissionOptions()}
 };
 }
