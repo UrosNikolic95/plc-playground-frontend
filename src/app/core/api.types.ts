@@ -75,3 +75,25 @@ export interface Session {
 export interface MessageResponse {
   message: string;
 }
+
+/** A named free-build workspace; `data` is null while it is empty. */
+export interface Workspace {
+  id: string;
+  name: string;
+  data: SaveData | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type RankingKind = 'passed' | 'workspaces' | 'clean';
+
+export interface RankingRow {
+  rank: number;
+  username: string;
+  value: number;
+}
+
+export interface Rankings {
+  by: RankingKind;
+  rows: RankingRow[];
+}

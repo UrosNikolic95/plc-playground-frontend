@@ -1,7 +1,12 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { Catalog, MissionProgress, PassResult, PublicUser, SaveData } from './api.types';
+import { Catalog, MissionProgress, PassResult, PublicUser, Rankings, RankingKind, SaveData, Workspace } from './api.types';
+
+/** Save-queue keys for a free-build workspace look like `ws:<id>`; any other key is a mission id. */
+const WS = 'ws:';
+
+export const workspaceKey = (id: string) => WS + id;
 
 @Injectable({ providedIn: 'root' })
 export class GameApiService {
@@ -23,12 +28,17 @@ export class GameApiService {
     return firstValueFrom(this.http.get<Record<string, SaveData>>('/api/saves'));
   }
 
-  putSave(missionId: string, data: SaveData) {
-    return firstValueFrom(this.http.put<{ missionId: string; cost: number }>(`/api/saves/${missionId}`, data));
+  /** Where a save-queue key is stored: a mission save or a workspace's build. */
+  saveUrl(key: string) {
+    return key.startsWith(WS) ? `/api/workspaces/${key.slice(WS.length)}/data` : `/api/saves/${key}`;
   }
 
-  deleteSave(missionId: string) {
-    return firstValueFrom(this.http.delete<void>(`/api/saves/${missionId}`));
+  putSave(key: string, data: SaveData) {
+    return firstValueFrom(this.http.put<{ cost: number }>(this.saveUrl(key), data));
+  }
+
+  deleteSave(key: string) {
+    return firstValueFrom(this.http.delete<void>(this.saveUrl(key)));
   }
 
   progress() {
@@ -37,5 +47,29 @@ export class GameApiService {
 
   recordPass(missionId: string) {
     return firstValueFrom(this.http.post<PassResult>(`/api/progress/${missionId}/pass`, {}));
+  }
+
+  workspaces() {
+    return firstValueFrom(this.http.get<Workspace[]>('/api/workspaces'));
+  }
+
+  createWorkspace(name: string) {
+    return firstValueFrom(this.http.post<Workspace>('/api/workspaces', { name }));
+  }
+
+  renameWorkspace(id: string, name: string) {
+    return firstValueFrom(this.http.patch<Workspace>(`/api/workspaces/${id}`, { name }));
+  }
+
+  setWorkspaceChecks(id: string, passed: boolean) {
+    return firstValueFrom(this.http.put<void>(`/api/workspaces/${id}/checks`, { passed }));
+  }
+
+  rankings(by: RankingKind) {
+    return firstValueFrom(this.http.get<Rankings>('/api/rankings', { params: { by } }));
+  }
+
+  deleteWorkspace(id: string) {
+    return firstValueFrom(this.http.delete<void>(`/api/workspaces/${id}`));
   }
 }

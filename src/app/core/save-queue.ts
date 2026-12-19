@@ -46,6 +46,12 @@ export class SaveQueue {
     this.enqueue(() => this.api.deleteSave(missionId));
   }
 
+  /** Drops a key that no longer exists on the server (a deleted workspace). */
+  forget(key: string) {
+    this.pending.delete(key);
+    this.sent.delete(key);
+  }
+
   /** Sends everything pending now; resolves when the server has it. */
   flush(): Promise<unknown> {
     if (this.timer) clearTimeout(this.timer);

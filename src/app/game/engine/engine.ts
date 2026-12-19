@@ -99,7 +99,7 @@ const START={
 /* ---------- host: names, prices, help text and briefs come from the backend catalog ---------- */
 for(const p of host.catalog.parts)if(P[p.type]){P[p.type].n=p.name;P[p.type].c=p.price;INFO[p.type]=[p.what,p.how]}
 for(const m of host.catalog.missions){const x=MIS.find(z=>z.id===m.id);if(x){x.name=m.name;x.budget=m.budget;x.brief=m.brief}}
-let PRG=host.progress||{},passSig='';
+let PRG=host.progress||{},passSig='',verSig='';
 
 /* ---------- state ---------- */
 let S={mid:'m1',saves:{}},items=[],wires=[],tool=null,sel=null,selW=null,drag=null,barDrag=null,armed=false,undo=[],nid=1,wid=1,scale=.6,gpos=null,lastP=null;
@@ -653,13 +653,15 @@ let tk=0;const timer=setInterval(()=>{if(!items.length)return;R=step(SIM,100);fl
 
 
 /* ---------- host: catalog, progress and lifecycle ---------- */
-function reportPass(M,win,cost){const sg=win&&!M.ex&&!drag?M.id+'|'+cost:'';if(sg&&sg!==passSig)host.passed(M.id);passSig=sg}
+function reportPass(M,win,cost){const vs=M.id+'|'+win;if(vs!==verSig){verSig=vs;host.verdict?.(M.id,win)}const sg=win&&!M.ex&&!drag?M.id+'|'+cost:'';if(sg&&sg!==passSig)host.passed(M.id);passSig=sg}
 function drawMissionOptions(){const sl=$('mission'),cur=sl.value;sl.innerHTML=MIS.map(m=>`<option value="${m.id}">${m.name}${PRG[m.id]?' · '+'★'.repeat(PRG[m.id].stars)+'☆'.repeat(3-PRG[m.id].stars):''}</option>`).join('');if(cur)sl.value=cur}
 drawMissionOptions();
 {const sv=host.initial.saves||{};S={mid:MIS.some(m=>m.id===host.initial.mid)?host.initial.mid:'m1',saves:{...sv}};load(S.mid)}
 return{
  destroy(){clearInterval(timer);cancelAnimationFrame(raf);ro.disconnect();offs.forEach(f=>f())},
  snapshot(){save();return{mid:S.mid,data:S.saves[S.mid]}},
+ mid(){return S.mid},
+ setSave(mid,data){if(data)S.saves[mid]=data;else delete S.saves[mid];if(S.mid===mid){verSig='';setTool(null);load(mid)}},
  setProgress(p){PRG=p||{};drawMissionOptions()}
 };
 }

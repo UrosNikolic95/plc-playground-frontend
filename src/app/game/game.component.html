@@ -12,11 +12,18 @@
  <div class="user">
   @if (loadError()) {
    <span class="save error" role="alert">{{ loadError() }}</span>
-  } @else {
+  } @else if (member) {
    <span class="save" [class]="saveState()" aria-live="polite">{{ saveLabel() }}</span>
+  } @else {
+   <span class="save guest">Playing as a guest: nothing is saved</span>
   }
-  <a class="who" routerLink="/account" title="Account and password">{{ auth.user()?.username }}</a>
-  <button class="btn" type="button" (click)="logout()">Log out</button>
+  <a class="btn" routerLink="/rankings">Rankings</a>
+  @if (member) {
+   <a class="who" routerLink="/account" title="Account and password">{{ auth.user()?.username }}</a>
+   <button class="btn" type="button" (click)="logout()">Log out</button>
+  } @else {
+   <a class="btn pri" routerLink="/login">Log in to save your work</a>
+  }
  </div>
 </header>
 
@@ -56,6 +63,28 @@
   <div class="card">
    <h2><label for="mission">Mission or example</label></h2>
    <select id="mission"></select>
+   @if (mid() === 'free') {
+    @if (member && currentWs(); as ws) {
+     <div class="ws" role="group" aria-label="Free-build workspaces">
+      <label for="ws-pick">Workspace</label>
+      <select id="ws-pick" [value]="ws.id" (change)="openWorkspace($any($event.target).value)" [disabled]="wsBusy()">
+       @for (w of workspaces(); track w.id) {
+        <option [value]="w.id" [selected]="w.id === ws.id">{{ w.name }}</option>
+       }
+      </select>
+      <label for="ws-name">Name</label>
+      <input id="ws-name" maxlength="60" [value]="ws.name" (change)="rename($event)" (keydown.enter)="$any($event.target).blur()" [disabled]="wsBusy()" />
+      <div class="ws-act">
+       <button class="btn" type="button" (click)="newWorkspace()" [disabled]="wsBusy()">New workspace</button>
+       <button class="btn" type="button" (click)="deleteWorkspace()" [disabled]="wsBusy() || workspaces().length < 2"
+               [title]="workspaces().length < 2 ? 'Your only workspace cannot be deleted' : ''">Delete</button>
+      </div>
+      @if (wsError()) { <p class="ws-err" role="alert">{{ wsError() }}</p> }
+     </div>
+    } @else if (!member) {
+     <p class="ws-note"><a routerLink="/login">Log in</a> to keep several free-build workspaces.</p>
+    }
+   }
    <p id="brief"></p>
    <button class="btn" id="restart" type="button" style="margin:-4px 0 14px">Restart from the beginning</button>
    <div class="meter"><b id="cost">€0</b> <span id="budget"></span><div class="track"><i id="costbar"></i></div></div>

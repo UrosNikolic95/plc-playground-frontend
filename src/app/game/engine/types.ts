@@ -15,6 +15,8 @@ export interface EngineHost {
   missionChanged(missionId: string): void;
   /** The current build passed inspection (cost changed or it newly passed). */
   passed(missionId: string): void;
+  /** Whether the open build passes every check; called when that changes or another build opens. */
+  verdict?(missionId: string, passes: boolean): void;
 }
 
 export interface EngineHandle {
@@ -22,6 +24,10 @@ export interface EngineHandle {
   destroy(): void;
   /** Captures the current mission's state right now. */
   snapshot(): { mid: string; data: SaveData };
+  /** The open mission or example. */
+  mid(): string;
+  /** Replaces a mission's save (null: its start layout), reloading it if it is open. */
+  setSave(missionId: string, data: SaveData | null): void;
   /** Updates the stars shown in the mission chooser. */
   setProgress(progress: Record<string, MissionProgress>): void;
 }

@@ -163,7 +163,7 @@ header .who:hover{text-decoration-color:var(--acc)}
 .save.saved::before,.save.pending::before,.save.saving::before,.save.error::before{content:'';display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:middle;background:#3ee07a}
 .save.pending::before,.save.saving::before{background:#ffb020}
 .save.error{color:var(--bad)}.save.error::before{background:var(--bad)}
-.auth{min-height:100vh;display:grid;place-items:center;padding:24px 16px}
+.auth{min-height:100vh;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;padding:24px 16px}
 .auth form{width:min(100%,380px);background:var(--pan);border:1px solid var(--line);border-radius:10px;padding:26px 24px;display:grid;gap:14px}
 .auth h1{font-size:40px}
 .auth p{margin:0;color:var(--mut);font-size:15px}
@@ -178,3 +178,42 @@ header .who:hover{text-decoration-color:var(--acc)}
 .auth .err:empty{display:none}
 .auth a.alt{text-decoration:none}
 .auth .alt:disabled{opacity:.6;cursor:default}
+a.btn{display:inline-flex;align-items:center;text-decoration:none}
+.save.guest{color:var(--mut)}
+.ws{display:grid;gap:6px;margin:10px 0 4px;padding:10px;border:1px solid var(--line);border-radius:6px;background:#1f2327}
+.ws label{font-size:13px;color:var(--mut)}
+.ws input{min-height:40px;font:16px Barlow,sans-serif;background:#121517;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:0 10px}
+.ws input:focus-visible,.ws select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.ws-act{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.ws-act .btn:disabled{opacity:.55;cursor:default}
+.ws-err{margin:0;color:var(--bad);font-size:14px}
+.ws-note{margin:10px 0 4px;color:var(--mut);font-size:14px}
+.ws-note a{color:var(--acc)}
+/* Wide screens: the page itself stays put and each column scrolls on its own,
+   so the parts toolbar, the working area and the side panel never drag each other. */
+@media(min-width:1201px){
+ app-game{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+ app-game>header{flex:none}
+ app-game>main{flex:1;min-height:0;width:100%;grid-template-rows:minmax(0,1fr);align-items:stretch;padding-bottom:16px}
+ #bar,app-game>main>section,#side{min-height:0;overflow-y:auto;overscroll-behavior:contain}
+ #bar{position:static;max-height:none}
+ /* A steady gutter keeps the stage width, and so its scale, from jumping when a scrollbar appears. */
+ app-game>main>section{scrollbar-gutter:stable;padding:0 2px 28px}
+ #side{scrollbar-gutter:stable;padding-right:2px}
+}
+.rank{display:block;max-width:760px;margin:auto;padding:28px 16px 48px}
+.rank-top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:18px}
+a.btn.pri,header a.btn{white-space:nowrap}
+.rank .seg{flex-wrap:wrap;margin-bottom:22px}
+.rank .seg button{flex:1 1 auto}
+.rank h2{font:700 24px/1.1 'Barlow Condensed',sans-serif;color:var(--ink);margin:0 0 12px}
+.rank .note{color:var(--mut)}
+.rank .err{color:var(--bad)}
+.rank table{width:100%;border-collapse:collapse;background:var(--pan);border:1px solid var(--line);border-radius:10px;overflow:hidden;font-variant-numeric:tabular-nums}
+.rank th{text-align:left;font:600 14px Barlow,sans-serif;color:var(--mut);padding:10px 14px;border-bottom:1px solid var(--line)}
+.rank td{padding:10px 14px;border-bottom:1px solid #2f353a}
+.rank tr:last-child td{border-bottom:0}
+.rank th:first-child,.rank td:first-child{width:70px}
+.rank th:last-child,.rank td:last-child{text-align:right}
+.rank tr.me td{background:#3d3a22}
+.rank .you{margin-left:8px;font-size:12px;font-weight:600;color:#151515;background:var(--acc);border-radius:4px;padding:1px 6px}
