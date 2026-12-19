@@ -1,0 +1,72 @@
+export interface CatalogPart {
+  type: string;
+  name: string;
+  groupIndex: number;
+  groupName: string;
+  price: number;
+  what: string;
+  how: string;
+  sortOrder: number;
+}
+
+export interface CatalogMission {
+  id: string;
+  name: string;
+  budget: number;
+  brief: string;
+  isExample: boolean;
+  sortOrder: number;
+}
+
+export interface Catalog {
+  parts: CatalogPart[];
+  missions: CatalogMission[];
+}
+
+export interface SavedItem {
+  id: number;
+  t: string;
+  x: number;
+  y: number;
+  o?: Record<string, unknown>;
+}
+
+export interface SavedWire {
+  id: number;
+  a: string;
+  b: string;
+  c: number;
+}
+
+/** One mission's layout, wiring, part settings, program and RUN/STOP state. */
+export interface SaveData {
+  items: SavedItem[];
+  wires: SavedWire[];
+  prog: string;
+  run: boolean;
+}
+
+export interface MissionProgress {
+  missionId: string;
+  stars: number;
+  cost: number;
+}
+
+export interface PassResult {
+  missionId: string;
+  stars: number;
+  cost: number;
+  improved: boolean;
+  best: { stars: number; cost: number };
+}
+
+export interface PublicUser {
+  id: string;
+  username: string;
+  currentMissionId: string;
+}
+
+export interface Session {
+  accessToken: string;
+  user: PublicUser;
+}

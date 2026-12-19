@@ -1,0 +1,25 @@
+# PLC playground: frontend
+
+Angular 21 app for the PLC cabinet builder. Start the backend first, then:
+
+```bash
+npm install
+npm start        # http://localhost:4200, /api is proxied to http://localhost:3000 (proxy.conf.json)
+npm test         # vitest unit tests
+```
+
+## Layout
+
+- `src/app/login` – log in / create account.
+- `src/app/game/game.component.*` – page markup and the host that loads the catalog, saves and
+  progress from the API and saves changes back (debounced, in order, with a keepalive flush on unload).
+- `src/app/game/engine/` – the game, ported from the original single-file `plc-cabinet-builder.html`:
+  - `drawing.ts` – SVG for every part.
+  - `parts.ts` – part geometry, terminals, internal links.
+  - `plc-compiler.ts` – typed compiler for the boolean PLC language (with tests).
+  - `engine.ts` – build/wire/operate modes, snapping, wire routing, electrical simulation, tanks and
+    pumps, connection check, missions and examples. Kept close to the original (and untyped, `@ts-nocheck`)
+    so behaviour matches it; its contract with Angular is `types.ts`.
+- `src/app/core` – API types and service, auth (JWT in localStorage, interceptor, guards), save queue.
+
+Names, prices, help text and mission briefs come from the backend catalog.
