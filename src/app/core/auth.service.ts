@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { PublicUser, Session } from './api.types';
+import { MessageResponse, PublicUser, Session } from './api.types';
 
 const TOKEN_KEY = 'plc-playground-token';
 const USER_KEY = 'plc-playground-user';
@@ -29,12 +29,36 @@ export class AuthService {
     return this.tokenSig();
   }
 
-  async login(username: string, password: string) {
-    this.store(await firstValueFrom(this.http.post<Session>('/api/auth/login', { username, password })));
+  /** `login` is the username or the email address. */
+  async login(login: string, password: string) {
+    this.store(await this.post<Session>('login', { login, password }));
   }
 
-  async register(username: string, password: string) {
-    this.store(await firstValueFrom(this.http.post<Session>('/api/auth/register', { username, password })));
+  /** Creates an unverified account; the player must follow the emailed link before logging in. */
+  register(username: string, email: string, password: string) {
+    return this.post<MessageResponse>('register', { username, email, password });
+  }
+
+  async verifyEmail(token: string) {
+    this.store(await this.post<Session>('verify-email', { token }));
+  }
+
+  resendVerification(email: string) {
+    return this.post<MessageResponse>('resend-verification', { email });
+  }
+
+  forgotPassword(email: string) {
+    return this.post<MessageResponse>('forgot-password', { email });
+  }
+
+  /** Sets the new password from an emailed link and signs in. */
+  async resetPassword(token: string, password: string) {
+    this.store(await this.post<Session>('reset-password', { token, password }));
+  }
+
+  /** Other sessions are signed out by the server; this one gets a fresh token. */
+  async changePassword(currentPassword: string, newPassword: string) {
+    this.store(await this.post<Session>('change-password', { currentPassword, newPassword }));
   }
 
   logout() {
@@ -47,6 +71,10 @@ export class AuthService {
       /* storage unavailable */
     }
     void this.router.navigateByUrl('/login');
+  }
+
+  private post<T>(path: string, body: unknown) {
+    return firstValueFrom(this.http.post<T>(`/api/auth/${path}`, body));
   }
 
   private store(s: Session) {

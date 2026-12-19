@@ -157,7 +157,8 @@ input[type=range]{width:100%;height:32px;accent-color:var(--acc)}
 /* ---------- app additions ---------- */
 app-game{display:block}
 header .user{margin-left:auto;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;font-size:15px}
-header .who{color:var(--ink);font-weight:600}
+header .who{color:var(--ink);font-weight:600;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px}
+header .who:hover{text-decoration-color:var(--acc)}
 .save{color:var(--mut)}
 .save.saved::before,.save.pending::before,.save.saving::before,.save.error::before{content:'';display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:middle;background:#3ee07a}
 .save.pending::before,.save.saving::before{background:#ffb020}
@@ -171,3 +172,9 @@ header .who{color:var(--ink);font-weight:600}
 .auth input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .auth .err{color:var(--bad);font-size:14px;min-height:1.4em}
 .auth .alt{background:none;border:0;color:var(--acc);font:600 15px Barlow,sans-serif;cursor:pointer;padding:4px 0;justify-self:start}
+.auth h2{font:700 22px/1.1 'Barlow Condensed',sans-serif;color:var(--ink);margin:6px 0 0}
+.auth small{color:var(--mut);font-size:13px}
+.auth .ok{color:#3ee07a}
+.auth .err:empty{display:none}
+.auth a.alt{text-decoration:none}
+.auth .alt:disabled{opacity:.6;cursor:default}

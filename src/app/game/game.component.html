@@ -15,7 +15,7 @@
   } @else {
    <span class="save" [class]="saveState()" aria-live="polite">{{ saveLabel() }}</span>
   }
-  <span class="who">{{ auth.user()?.username }}</span>
+  <a class="who" routerLink="/account" title="Account and password">{{ auth.user()?.username }}</a>
   <button class="btn" type="button" (click)="logout()">Log out</button>
  </div>
 </header>

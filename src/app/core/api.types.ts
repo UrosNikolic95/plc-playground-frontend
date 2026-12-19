@@ -63,10 +63,15 @@ export interface PassResult {
 export interface PublicUser {
   id: string;
   username: string;
+  email: string | null;
   currentMissionId: string;
 }
 
 export interface Session {
   accessToken: string;
   user: PublicUser;
+}
+
+export interface MessageResponse {
+  message: string;
 }

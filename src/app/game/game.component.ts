@@ -1,5 +1,6 @@
 import { AfterViewInit, Component, computed, ElementRef, inject, OnDestroy, signal } from '@angular/core';
 import { MissionProgress } from '../core/api.types';
+import { RouterLink } from '@angular/router';
 import { AuthService } from '../core/auth.service';
 import { GameApiService } from '../core/game-api.service';
 import { SaveQueue, SaveState } from '../core/save-queue';
@@ -21,6 +22,7 @@ const LABELS: Record<SaveState | 'loading', string> = {
  */
 @Component({
   selector: 'app-game',
+  imports: [RouterLink],
   templateUrl: './game.component.html',
   // The ported markup relies on the spaces between inline elements.
   preserveWhitespaces: true,
