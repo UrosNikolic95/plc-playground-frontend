@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { Catalog, MissionProgress, PassResult, PublicUser, Rankings, RankingKind, SaveData, Workspace } from './api.types';
+import { Catalog, MissionProgress, PassResult, PublicUser, Rankings, RankingKind, SaveData, Workspace, OwnSuggestion, ReviewedSuggestion, SuggestionStatus } from './api.types';
 
 /** Save-queue keys for a free-build workspace look like `ws:<id>`; any other key is a mission id. */
 const WS = 'ws:';
@@ -71,5 +71,30 @@ export class GameApiService {
 
   deleteWorkspace(id: string) {
     return firstValueFrom(this.http.delete<void>(`/api/workspaces/${id}`));
+  }
+
+  /* ---------- suggestions ---------- */
+
+  suggest(text: string) {
+    return firstValueFrom(this.http.post<OwnSuggestion>('/api/suggestions', { text }));
+  }
+
+  mySuggestions() {
+    return firstValueFrom(this.http.get<OwnSuggestion[]>('/api/suggestions/mine'));
+  }
+
+  /** Developer only. */
+  allSuggestions() {
+    return firstValueFrom(this.http.get<ReviewedSuggestion[]>('/api/suggestions'));
+  }
+
+  /** Developer only. */
+  setSuggestionStatus(id: string, status: SuggestionStatus) {
+    return firstValueFrom(this.http.patch<ReviewedSuggestion>(`/api/suggestions/${id}`, { status }));
+  }
+
+  /** Developer only. */
+  deleteSuggestion(id: string) {
+    return firstValueFrom(this.http.delete<void>(`/api/suggestions/${id}`));
   }
 }

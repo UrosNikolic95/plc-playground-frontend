@@ -18,6 +18,10 @@
    <span class="save guest">Playing as a guest: nothing is saved</span>
   }
   <a class="btn" routerLink="/rankings">Rankings</a>
+  <a class="btn" routerLink="/suggest" title="Send the developer an idea or a bug report">Suggest</a>
+  @if (member && auth.user()?.isDeveloper) {
+   <a class="btn" routerLink="/suggestions">Review suggestions</a>
+  }
   @if (member) {
    <a class="who" routerLink="/account" title="Account and password">{{ auth.user()?.username }}</a>
    <button class="btn" type="button" (click)="logout()">Log out</button>

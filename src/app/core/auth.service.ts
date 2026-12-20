@@ -73,6 +73,17 @@ export class AuthService {
     void this.router.navigateByUrl('/login');
   }
 
+  /** Keeps the stored user in step with the server's (e.g. after /users/me). */
+  setUser(user: PublicUser) {
+    if (!this.loggedIn()) return;
+    this.user.set(user);
+    try {
+      localStorage.setItem(USER_KEY, JSON.stringify(user));
+    } catch {
+      /* storage unavailable */
+    }
+  }
+
   private post<T>(path: string, body: unknown) {
     return firstValueFrom(this.http.post<T>(`/api/auth/${path}`, body));
   }

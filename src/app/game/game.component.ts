@@ -214,6 +214,7 @@ export class GameComponent implements AfterViewInit, OnDestroy {
       this.api.progress(),
       this.api.workspaces(),
     ]);
+    this.auth.setUser(me);
     this.progress = Object.fromEntries(progress.map((p) => [p.missionId, p]));
     // The free build's save comes from the open workspace, not the missions' saves.
     delete saves[FREE];

@@ -65,6 +65,24 @@ export interface PublicUser {
   username: string;
   email: string | null;
   currentMissionId: string;
+  /** May review suggestions. Missing in a user stored by an older version. */
+  isDeveloper?: boolean;
+}
+
+export type SuggestionStatus = 'new' | 'planned' | 'done' | 'declined';
+
+/** A suggestion as its sender sees it. Dates are ISO strings. */
+export interface OwnSuggestion {
+  id: string;
+  text: string;
+  status: SuggestionStatus;
+  createdAt: string;
+}
+
+/** A suggestion as the developer sees it. */
+export interface ReviewedSuggestion extends OwnSuggestion {
+  username: string;
+  updatedAt: string;
 }
 
 export interface Session {

@@ -19,6 +19,19 @@ export const routes: Routes = [
     loadComponent: () => import('./rankings/rankings.component').then((m) => m.RankingsComponent),
     title: 'Rankings · PLC playground',
   },
+  // Open to guests, who are asked to log in before sending one.
+  {
+    path: 'suggest',
+    loadComponent: () => import('./suggestions/suggest.component').then((m) => m.SuggestComponent),
+    title: 'Suggest an idea · PLC playground',
+  },
+  // The server allows only the developer; others see a message.
+  {
+    path: 'suggestions',
+    canActivate: [authGuard],
+    loadComponent: () => import('./suggestions/review.component').then((m) => m.ReviewSuggestionsComponent),
+    title: 'Review suggestions · PLC playground',
+  },
   {
     path: 'login',
     canActivate: [guestGuard],
