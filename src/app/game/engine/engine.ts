@@ -1,6 +1,7 @@
 // @ts-nocheck -- the game loop, simulation and UI are ported from the
 // original single-file game with only the changes marked "host" below.
 // Typed contract: ./types.ts.
+import { morph, renderKeyed } from './dom-patch';
 import { compile } from './plc-compiler';
 import { GR, INFO, P, svg, WC } from './parts';
 import type { EngineHandle, EngineHost } from './types';
@@ -330,23 +331,23 @@ function addWire(a,b){
  push();wires.push({id:wid++,a,b,c:wcol||autoCol(a,b)});selW=null;sync();return true;
 }
 const labCol=s=>!s?'#ffffff':s.has('P24')&&s.has('M0')?'#ff2a1a':s.has('P24')?'#d8262b':s.has('M0')?'#1f5fd1':[...s].some(x=>/^L/.test(x))?'#7b4a2a':s.has('N')?'#4aa8ee':s.has('PE')?'#17a046':'#ffffff';
-let wsig='';
+let wsig='';const wcache=new Map(); // host: keyed wire layer, see dom-patch.ts
 function drawWires(force){
  let sig=mode+'|'+selW+'|'+wStart+'|'+(R?[...R.scw].join():'')+items.filter(v=>v.t==='valve'||v.t==='pump').map(v=>JSON.stringify(v.o)+(FLOW[v.id]?1:0)).join('|');
  const pts=[];
  if(mode==='wire')for(const i of items)for(const p of P[i.t].ports){const k=i.id+'.'+p[0],c=labCol(R&&R.lab(k));pts.push([k,i.x+p[1],i.y+p[2],c]);sig+=c[1]+c[3]}
  if(!force&&sig===wsig)return;wsig=sig;
- let s='';
+ const pc=[];
  for(const v of items)if((v.t==='valve'||v.t==='pump')&&v.o){const on=FLOW[v.id],pp=P[v.t].pp||[[0,44],[60,44]];for(const[k,e]of[['a',v.o.a],['b',v.o.b]]){const t=e&&byId(e.tk);if(!t||t.t!=='tank')continue;
   const q=pp[k==='a'?0:1],E={x:v.x+q[0],y:v.y+q[1]},top=e.at==='top',T=top?{x:t.x+50,y:t.y}:{x:t.x+t.w/2,y:t.y+t.h},sx=E.x<t.x+t.w/2?t.x-(top?14:26):t.x+t.w+(top?14:26);
   const pts=(top&&E.y<=t.y)||(!top&&E.y>=t.y+t.h)?[E,{x:T.x,y:E.y},T]:[E,{x:sx,y:E.y},{x:sx,y:top?t.y-18:t.y+t.h+18},{x:T.x,y:top?t.y-18:t.y+t.h+18},T],d='M'+pts.map(p=>p.x+' '+p.y).join('L');
-  s+=`<path d="${d}" fill="none" stroke="#3d454c" stroke-width="11" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${on?'#4fb0ff':'#8d959b'}" stroke-width="6" stroke-linejoin="round"${on?' stroke-dasharray="10 6"':''}/>`}}
+  pc.push(['p'+v.id+k,`<g><path d="${d}" fill="none" stroke="#3d454c" stroke-width="11" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${on?'#4fb0ff':'#8d959b'}" stroke-width="6" stroke-linejoin="round"${on?' stroke-dasharray="10 6"':''}/></g>`])}}
  for(const w of wires){const A=portXY(w.a),B=portXY(w.b);if(!A||!B)continue;
   const d='M'+route(A,B,((w.id*7)%9-4)*2.5).map(p=>p.x.toFixed(1)+' '+p.y.toFixed(1)).join('L'),col=WC[w.c][1];
-  s+=`<g class="w${selW===w.id?' on':''}${R&&R.scw.has(w.id)?' sc':''}" data-w="${w.id}"><path class="wo" d="${d}"/><path class="wc" d="${d}" stroke="${col}"/>${w.c===5?`<path class="wc" d="${d}" stroke="#ffd200" stroke-dasharray="7 7" stroke-width="1.6"/>`:''}<path class="wh" d="${d}"/></g>`}
+  pc.push(['w'+w.id,`<g class="w${selW===w.id?' on':''}${R&&R.scw.has(w.id)?' sc':''}" data-w="${w.id}"><path class="wo" d="${d}"/><path class="wc" d="${d}" stroke="${col}"/>${w.c===5?`<path class="wc" d="${d}" stroke="#ffd200" stroke-dasharray="7 7" stroke-width="1.6"/>`:''}<path class="wh" d="${d}"/></g>`])}
  const U=new Set();wires.forEach(w=>{U.add(w.a);U.add(w.b)});
- for(const[k,x,y,c]of pts)s+=`<circle class="pt${wStart===k?' st':''}${U.has(k)?' used':''}" data-k="${k}" cx="${x}" cy="${y}" r="5.5" fill="${c}"/>`+(U.has(k)?`<circle cx="${x}" cy="${y}" r="2.2" fill="#111" pointer-events="none"/>`:'');
- wg.innerHTML=s;
+ for(const[k,x,y,c]of pts)pc.push(['k'+k,`<g><circle class="pt${wStart===k?' st':''}${U.has(k)?' used':''}" data-k="${k}" cx="${x}" cy="${y}" r="5.5" fill="${c}"/>`+(U.has(k)?`<circle cx="${x}" cy="${y}" r="2.2" fill="#111" pointer-events="none"/>`:'')+'</g>']);
+ renderKeyed(wg,wcache,pc);
 }
 
 /* ---------- connection check ---------- */
@@ -502,13 +503,14 @@ function vstate(i){
   case'lvl':{const t=tankOf(i),wet=t&&t.o&&t.o.lv>=lpoint(i,t);return(wet?1:0)+(r.sp[i.id]&&lvlOut(i)?2:0)}
   case'prox':case'photo':return(SIM.press[i.id]?1:0)+(r.sp[i.id]&&SIM.press[i.id]?2:0);
  }}
-let iosig='';
+let iosig='',shortT=-Infinity;
 function paint(){
  if(!R)return;
  for(const i of items){const el=els.get(i.id);if(!el)continue;const v=vstate(i);if(v===undefined||el._vs===v)continue;el._vs=v;
-  el.querySelector('svg').outerHTML=svg(i.t,i.w,i.h,0,'none',v);
+  morph(el.querySelector('svg'),svg(i.t,i.w,i.h,0,'none',v)); // host: patch in place, no flicker
   if(i.t==='motor'||i.t==='conv'||i.t==='pump'){el.classList.toggle('run',!!v);el.classList.toggle('rev',v<0)}}
- const al=$('alarm');al.style.display=R.short?'block':'none';if(R.short)al.textContent='Short circuit: '+R.shortWhat+'. Fix the highlighted wires.';
+ // host: held for 400 ms after a short clears, so one that comes and goes between ticks does not blink.
+ const al=$('alarm');if(R.short){shortT=Date.now();al.textContent='Short circuit: '+R.shortWhat+'. Fix the highlighted wires.'}al.style.display=R.short||Date.now()-shortT<400?'block':'none';
  const cpu=AM.cpu&&byId(AM.cpu),on=cpu&&R.cpu[cpu.id];
  const ps=!items.some(i=>i.t==='cpu')?'No CPU in the cabinet':!cpu?'CPU not on a DIN rail':!on?'<span class="dot r"></span>CPU has no 24 V (wire L+ and M)':!PROG.fn?'<span class="dot a"></span>No valid program loaded':SIM.run?`<span class="dot g"></span><b>RUN</b> · ${PROG.n} statement${PROG.n===1?'':'s'}`:'<span class="dot a"></span><b>STOP</b>';
  $('runbtn').textContent=SIM.run?'Switch to STOP':'Switch to RUN';
@@ -682,7 +684,7 @@ $('prog').addEventListener('input',()=>{const e=$('perr');e.classList.remove('e'
 const stage=$('stage');
 let raf=0;const ro=new ResizeObserver(()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{scale=stage.clientWidth/WW;world.style.transform=`scale(${scale})`;stage.style.height=WH*scale+"px"})});
 ro.observe(stage);
-let tk=0;const timer=setInterval(()=>{if(!items.length)return;R=step(SIM,100);flow(100);paint();if(++tk%30===0&&!drag)save()},100);
+let tk=0;const timer=setInterval(()=>{if(!items.length)return;R=step(SIM,100);flow(100);paint();if(++tk%300===0&&!drag)save()},100); // host: background save every 30 s
 
 
 /* ---------- host: catalog, progress and lifecycle ---------- */
