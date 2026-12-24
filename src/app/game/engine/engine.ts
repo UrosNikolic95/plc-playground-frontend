@@ -73,8 +73,12 @@ const MIS=[
   ['Conveyor motor earthed (PE)',s=>s.t().pe],
   ['No short circuits',s=>!s.t().short],
   ['Every cabinet part mounted, nothing colliding',s=>s.clean()]]},
- {id:'free',name:'Free build',budget:0,brief:'No brief, no budget. Build, wire and program whatever machine you like.',checks:[
+ {id:'free',name:'Free build',budget:0,brief:'No budget and no set task: build, wire and program whatever machine you like. To pass inspection it needs a PLC cabinet and at least one machine, properly wired together.',checks:[
   ['Every cabinet part mounted, nothing colliding',s=>s.clean()],
+  ['PLC cabinet: powered CPU with a digital output module',s=>s.chain().includes('dq')&&!!R&&!!R.cpu[AM.cpu]],
+  ['A machine in the machine diagram: motor, conveyor, pump or valve',s=>s.n(...MACHINES)>=1],
+  ['Every machine runs from a PLC output, motors earthed (PE)',()=>machinesDriven()],
+  ['No field device, contactor or relay left unwired',()=>allWired()],
   ['Connection check finds no errors',s=>s.errs()===0],
   ['No short circuits',s=>!R||!R.short]]},
  {id:'ex1',ex:1,name:'Example: Conveyor start/stop',budget:0,brief:'Finished example. In Operate, press S1 Start: K1 pulls in and the belt runs. S2 Stop or S3 E-stop halts it. The three buttons take +24 V from a terminal row bridged with a red jumper bar. Select any part to see how it is wired.',checks:EXC},
@@ -280,6 +284,34 @@ function runTest(){
  if(es)st.press[es.id]=1;run(4);const e1=s3&&!!es&&!mot(),a1=red();
  if(es)st.press[es.id]=0;run(4);const e2=!mot(),a2=!red();
  return{...out,start:s1,stop:s2,estop:e1&&e2,lamp:s1&&l1&&l2&&!!lp,fwd,pe,hard,alarm:e1&&a1&&a2};
+}
+
+/* ---------- host: free-build checks ---------- */
+const MACHINES=['motor','conv','pump','valve'];
+function allWired(){
+ const on=new Set(wires.flatMap(w=>[w.a.split('.')[0],w.b.split('.')[0]]));
+ return items.every(i=>!(kind(i.t)==='fld'||i.t==='cont'||i.t==='rel')||!P[i.t].ports.length||on.has(String(i.id)));
+}
+// Switches the PLC outputs on one at a time, then in pairs (for contacts in
+// series), and sees which machines run. Not all at once: that would short an
+// interlocked reversing pair. Tried at rest and with every NO contact closed.
+let mdKey='',mdOk=false;
+function machinesDriven(){
+ const key=JSON.stringify([items.map(i=>[i.id,i.t,i.t==='term'||kind(i.t)==='jmp'?[i.x,i.y]:0]),wires.map(w=>[w.a,w.b]),[...AM.m],AM.cpu]);
+ if(key!==mdKey){mdKey=key;mdOk=tryMachines()}
+ return mdOk;
+}
+function tryMachines(){
+ const ms=items.filter(i=>MACHINES.includes(i.t)),runs=(r,i)=>!!(i.t==='valve'?r.en:r.mot)[i.id];
+ if(!ms.length)return false;
+ const idle=solve({press:{},q:{}});
+ if(ms.some(i=>runs(idle,i)||(i.t!=='valve'&&!idle.lab(i.id+'.PE')?.has('PE'))))return false;
+ const outs=[];for(const[id,a]of AM.m)if(a.k==='Q')for(let c=0;c<8;c++)if(used(id+'.c'+c))outs.push('Q'+a.b+'.'+c);
+ const closed=Object.fromEntries(items.filter(i=>['pb','sel','limit'].includes(i.t)).map(i=>[i.id,1])),left=new Set(ms);
+ const attempt=(...qs)=>{for(const press of[{},closed]){const r=solve({press,q:Object.fromEntries(qs.map(q=>[q,true]))});if(!r.short)for(const i of left)if(runs(r,i))left.delete(i)}return!left.size};
+ for(const q of outs)if(attempt(q))return true;
+ for(let a=0;a<outs.length;a++)for(let b=a+1;b<outs.length;b++)if(attempt(outs[a],outs[b]))return true;
+ return false;
 }
 
 /* ---------- snapping ---------- */

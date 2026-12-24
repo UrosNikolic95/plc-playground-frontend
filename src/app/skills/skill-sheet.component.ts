@@ -63,7 +63,7 @@ import { cabinetImage } from '../game/engine/cabinet-svg';
                   <div><span class="badge pass">Passes every check</span></div>
                 }
                 <p>
-                  {{ b.data.items.length }} parts · {{ b.data.wires.length }} wires · €{{ b.cost }}
+                  {{ b.data.items.length }} pieces · {{ b.data.wires.length }} wires
                 </p>
                 @if (b.data.prog.trim()) {
                   <details>

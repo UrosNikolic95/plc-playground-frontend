@@ -128,6 +128,62 @@ describe('Mission 6: debug a faulty conveyor', () => {
   });
 });
 
+describe('Free build', () => {
+  const PLC = 'PLC cabinet: powered CPU with a digital output module';
+  const MACHINE = 'A machine in the machine diagram: motor, conveyor, pump or valve';
+  const DRIVEN = 'Every machine runs from a PLC output, motors earthed (PE)';
+  const WIRED = 'No field device, contactor or relay left unwired';
+
+  /** Checks failing when a finished example, changed by `edit`, is a free build. */
+  function asFree(example: string, edit: (d: SaveData) => SaveData = (d) => d) {
+    const data = edit(open(example));
+    engine.destroy();
+    TestBed.resetTestingModule();
+    open('free');
+    engine.setSave('free', data);
+    return failing();
+  }
+  const without = (d: SaveData, ...types: string[]): SaveData => {
+    const gone = new Set(d.items.filter((i) => types.includes(i.t)).map((i) => String(i.id)));
+    const on = (k: string) => gone.has(k.split('.')[0]);
+    return {
+      ...d,
+      items: d.items.filter((i) => !gone.has(String(i.id))),
+      wires: d.wires.filter((w) => !on(w.a) && !on(w.b)),
+    };
+  };
+
+  it.each(['ex1', 'ex2', 'ex3', 'ex4'])('accepts the finished machine of %s', (ex) => {
+    expect(asFree(ex)).toEqual([]);
+  });
+
+  it('refuses an empty workspace', () => {
+    open('free');
+    expect(failing()).toEqual(expect.arrayContaining([PLC, MACHINE, DRIVEN]));
+  });
+
+  it('needs a machine, not only buttons and lamps', () => {
+    expect(asFree('ex1', (d) => without(d, 'conv'))).toEqual([MACHINE, DRIVEN]);
+  });
+
+  it('needs a PLC', () => {
+    expect(asFree('ex1', (d) => without(d, 'cpu'))).toEqual(expect.arrayContaining([PLC, DRIVEN]));
+  });
+
+  it('needs every machine earthed', () => {
+    expect(asFree('ex1', (d) => withWires(d, [], [['23.c', '17.PE']]))).toEqual([DRIVEN]);
+  });
+
+  it('needs the contactor switched by the PLC', () => {
+    expect(asFree('ex1', (d) => withWires(d, [], [['8.c0', '11.A1']]))).toEqual([DRIVEN]);
+  });
+
+  it('refuses a second machine that is not wired', () => {
+    const extra = { id: 90, t: 'motor', x: 40, y: 280 };
+    expect(asFree('ex1', (d) => ({ ...d, items: [...d.items, extra] }))).toEqual([DRIVEN, WIRED]);
+  });
+});
+
 describe('Loading another build', () => {
   it('setSave shows the new build instead of saving the old one over it', () => {
     const start = open('m6');

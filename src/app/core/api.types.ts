@@ -130,7 +130,6 @@ export interface ShownWorkspace {
   id: string;
   name: string;
   passesChecks: boolean;
-  cost: number;
   data: SaveData;
 }
 
