@@ -18,6 +18,9 @@
    <span class="save guest">Playing as a guest: nothing is saved</span>
   }
   <a class="btn" routerLink="/rankings">Rankings</a>
+  @if (member) {
+   <a class="btn" routerLink="/skills" title="A page that shows what you can do">My skills</a>
+  }
   <a class="btn" routerLink="/suggest" title="Send the developer an idea or a bug report">Suggest</a>
   @if (member && auth.user()?.isDeveloper) {
    <a class="btn" routerLink="/suggestions">Review suggestions</a>

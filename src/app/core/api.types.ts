@@ -99,6 +99,8 @@ export interface Workspace {
   id: string;
   name: string;
   data: SaveData | null;
+  /** Whether it passed every free-build check when last open. */
+  passesChecks: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -114,4 +116,43 @@ export interface RankingRow {
 export interface Rankings {
   by: RankingKind;
   rows: RankingRow[];
+}
+
+export interface SolvedMission {
+  id: string;
+  name: string;
+  stars: number;
+  cost: number;
+}
+
+/** A workspace a player shows on their skills page. */
+export interface ShownWorkspace {
+  id: string;
+  name: string;
+  passesChecks: boolean;
+  cost: number;
+  data: SaveData;
+}
+
+/** A skills page as visitors see it. */
+export interface SkillPage {
+  username: string;
+  firstName: string;
+  lastName: string;
+  missions: SolvedMission[];
+  missionTotal: number;
+  passingWorkspaces: number;
+  workspaces: ShownWorkspace[];
+}
+
+export interface OwnSkillPage {
+  isPublic: boolean;
+  page: SkillPage;
+}
+
+export interface SkillProfileInput {
+  firstName: string;
+  lastName: string;
+  isPublic: boolean;
+  workspaceIds: string[];
 }

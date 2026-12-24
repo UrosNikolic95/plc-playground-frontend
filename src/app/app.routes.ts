@@ -19,6 +19,18 @@ export const routes: Routes = [
     loadComponent: () => import('./rankings/rankings.component').then((m) => m.RankingsComponent),
     title: 'Rankings · PLC playground',
   },
+  {
+    path: 'skills',
+    canActivate: [authGuard],
+    loadComponent: () => import('./skills/my-skills.component').then((m) => m.MySkillsComponent),
+    title: 'My skills · PLC playground',
+  },
+  // The page a player shares; open to everyone once they make it public.
+  {
+    path: 'skills/:username',
+    loadComponent: () => import('./skills/public-skills.component').then((m) => m.PublicSkillsComponent),
+    title: 'Skills · PLC playground',
+  },
   // Open to guests, who are asked to log in before sending one.
   {
     path: 'suggest',

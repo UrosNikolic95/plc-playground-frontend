@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { Catalog, MissionProgress, PassResult, PublicUser, Rankings, RankingKind, SaveData, Workspace, OwnSuggestion, ReviewedSuggestion, SuggestionStatus } from './api.types';
+import { Catalog, MissionProgress, PassResult, PublicUser, Rankings, RankingKind, SaveData, Workspace, OwnSuggestion, ReviewedSuggestion, SuggestionStatus, OwnSkillPage, SkillPage, SkillProfileInput } from './api.types';
 
 /** Save-queue keys for a free-build workspace look like `ws:<id>`; any other key is a mission id. */
 const WS = 'ws:';
@@ -71,6 +71,21 @@ export class GameApiService {
 
   deleteWorkspace(id: string) {
     return firstValueFrom(this.http.delete<void>(`/api/workspaces/${id}`));
+  }
+
+  /* ---------- skills pages ---------- */
+
+  mySkills() {
+    return firstValueFrom(this.http.get<OwnSkillPage>('/api/skills/me'));
+  }
+
+  saveSkills(profile: SkillProfileInput) {
+    return firstValueFrom(this.http.put<OwnSkillPage>('/api/skills/me', profile));
+  }
+
+  /** Anyone may read a page its owner made public. */
+  skillsOf(username: string) {
+    return firstValueFrom(this.http.get<SkillPage>(`/api/skills/${encodeURIComponent(username)}`));
   }
 
   /* ---------- suggestions ---------- */

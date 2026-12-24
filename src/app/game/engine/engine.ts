@@ -3,13 +3,14 @@
 // Typed contract: ./types.ts.
 import { morph, renderKeyed } from './dom-patch';
 import { compile } from './plc-compiler';
+import { MA, pipePaths, PL, portXY as portAt, vnorm, WH, wirePath, WW } from './layout'; // host: shared with cabinet-svg.ts
 import { GR, INFO, P, svg, WC } from './parts';
 import type { EngineHandle, EngineHost } from './types';
 
 export function createEngine(root: HTMLElement, host: EngineHost): EngineHandle {
 const $=i=>root.querySelector('#'+i);
 const offs=[];const on=(t,ev,fn,o)=>{t.addEventListener(ev,fn,o);offs.push(()=>t.removeEventListener(ev,fn,o))};
-const WW=1040,WH=1220,MA={x:0,y:0,w:1040,h:400},PL={x:20,y:470,w:1000,h:700},G=5;
+const G=5;
 
 /* ---------- missions ---------- */
 const DEFPROG='// Write boolean statements here, e.g.\n// Q0.0 = I0.0 AND NOT I0.1\n';
@@ -149,7 +150,6 @@ const jOnRail=(j,r)=>Math.abs(j.y+j.h/2-(r.y+r.h/2))<1&&j.x>=r.x-.5&&j.x+j.w<=r.
 const act=(i,st)=>i.t==='lvl'?lvlOut(i):!!st.press[i.id];
 function defO(t,x,y){if(t==='tank')return{lv:50,out:0};if(t==='lvl')return{inv:false};
  if(t==='pump'){let b=null,bd=360;for(const k of items)if(k.t==='tank'){const d=Math.hypot(k.x+k.w/2-x-60,k.y+k.h/2-y-38);if(d<bd){bd=d;b=k}}if(!b)return{a:null,b:null,rt:8};return b.x+b.w/2<x+60?{a:{tk:b.id,at:'bottom'},b:null,rt:8}:{a:null,b:{tk:b.id,at:'top'},rt:8}}if(t==='valve'){let b=null,bd=320;for(const k of items)if(k.t==='tank'){const d=Math.hypot(k.x+k.w/2-x-30,k.y+k.h/2-y-32);if(d<bd){bd=d;b=k}}if(!b)return{a:null,b:null,rt:10};const e={tk:b.id,at:y+32<b.y+b.h/2?'top':'bottom'};return b.x+b.w/2<x+30?{a:e,b:null,rt:10}:{a:null,b:e,rt:10}}}
-function vnorm(o){if(!o)return{a:null,b:null,rt:10};if('tk' in o)return{a:o.tk?{tk:o.tk,at:o.md==='fill'?'top':'bottom'}:null,b:null,rt:o.rt||10};return{a:o.a?{...o.a}:null,b:o.b?{...o.b}:null,rt:o.rt||10}}
 const vEnds=v=>[v.o.a,v.o.b].map(e=>{const t=e&&byId(e.tk);return t&&t.t==='tank'&&t.o?{t,at:e.at}:null}).filter(Boolean);
 function vdesc(v){const E=vEnds(v),nm=e=>TAG.get(e.t.id)||'tank',src=E.filter(e=>e.at==='bottom'),dst=E.filter(e=>e.at==='top');
  if(src.length===1&&dst.length===1)return src[0].t===dst[0].t?'Both ends on the same tank: nothing changes.':`When open it moves liquid out of the bottom of ${nm(src[0])} into the top of ${nm(dst[0])}.`;
@@ -306,21 +306,7 @@ function snap(t,cx,cy,self,nb=true){
 }
 
 /* ---------- wires ---------- */
-function portXY(k){const[id,n]=k.split('.'),i=byId(+id);if(!i)return null;const p=P[i.t].ports.find(p=>p[0]===n);return p?{x:i.x+p[1],y:i.y+p[2],m:i.y<PL.y}:null}
-function route(A,B,o){
- const H=items.filter(i=>i.t==='ductH'),Vd=items.filter(i=>i.t==='ductV');
- const chan=p=>{let b=null,bd=1e9;for(const d of H){const dd=Math.abs(p.y-(d.y+d.h/2))+(p.x<d.x-40||p.x>d.x+d.w+40?600:0);if(dd<bd){bd=dd;b=d}}return b&&bd<400?b:null};
- const vx=(x,d)=>{let b=null,bd=1e9;for(const v of Vd){const dd=Math.abs(v.x+v.w/2-x);if(dd<bd){bd=dd;b=v}}return b?b.x+b.w/2:d?d.x+10:x};
- if(A.m&&B.m){const y=Math.max(A.y,B.y)+18+o;return[A,{x:A.x,y},{x:B.x,y},B]}
- if(B.m)[A,B]=[B,A];
- if(A.m){const gy=PL.y-24+o*.6,d=chan(B);if(!d)return[A,{x:A.x,y:gy},{x:B.x,y:gy},B];
-  const c=d.y+d.h/2+o,ex=vx(B.x,d)+o;return[A,{x:A.x,y:gy},{x:ex,y:gy},{x:ex,y:c},{x:B.x,y:c},B]}
- const da=chan(A),db=chan(B);
- if(!da||!db){const y=(da?da.y+da.h/2:db?db.y+db.h/2:(A.y+B.y)/2)+o;return[A,{x:A.x,y},{x:B.x,y},B]}
- const ca=da.y+da.h/2+o,cb=db.y+db.h/2+o;
- if(da===db)return[A,{x:A.x,y:ca},{x:B.x,y:ca},B];
- const ex=vx((A.x+B.x)/2,da.x<db.x?da:db)+o;return[A,{x:A.x,y:ca},{x:ex,y:ca},{x:ex,y:cb},{x:B.x,y:cb},B];
-}
+const portXY=k=>portAt(items,k);
 const pname=k=>{const[id,n]=k.split('.'),i=byId(+id);if(!i)return'';const p=P[i.t].ports.find(p=>p[0]===n);return`${TAG.get(i.id)?TAG.get(i.id)+' ':''}${P[i.t].n}, ${p?p[3]:n}`};
 function autoCol(a,b,list){const r=k=>{const[id,n]=k.split('.'),it=(list||items).find(i=>i.id===+id);if(it&&P[it.t].wc)return P[it.t].wc;return/^(c\d|BK|11|12|13|14)$/.test(n)?6:/^(p1|p2|L\+|BN|X1|A1)$/.test(n)?1:/^(m1|m2|M|BU|X2|A2)$/.test(n)?2:n==='PE'?5:n==='N'?4:/^(L[123]?|[1-6]|U|V|W)$/.test(n)?3:0};const x=r(a),y=r(b);return x===6||y===6?6:x||y||6}
 const used=k=>wires.some(w=>w.a===k||w.b===k);
@@ -338,12 +324,9 @@ function drawWires(force){
  if(mode==='wire')for(const i of items)for(const p of P[i.t].ports){const k=i.id+'.'+p[0],c=labCol(R&&R.lab(k));pts.push([k,i.x+p[1],i.y+p[2],c]);sig+=c[1]+c[3]}
  if(!force&&sig===wsig)return;wsig=sig;
  const pc=[];
- for(const v of items)if((v.t==='valve'||v.t==='pump')&&v.o){const on=FLOW[v.id],pp=P[v.t].pp||[[0,44],[60,44]];for(const[k,e]of[['a',v.o.a],['b',v.o.b]]){const t=e&&byId(e.tk);if(!t||t.t!=='tank')continue;
-  const q=pp[k==='a'?0:1],E={x:v.x+q[0],y:v.y+q[1]},top=e.at==='top',T=top?{x:t.x+50,y:t.y}:{x:t.x+t.w/2,y:t.y+t.h},sx=E.x<t.x+t.w/2?t.x-(top?14:26):t.x+t.w+(top?14:26);
-  const pts=(top&&E.y<=t.y)||(!top&&E.y>=t.y+t.h)?[E,{x:T.x,y:E.y},T]:[E,{x:sx,y:E.y},{x:sx,y:top?t.y-18:t.y+t.h+18},{x:T.x,y:top?t.y-18:t.y+t.h+18},T],d='M'+pts.map(p=>p.x+' '+p.y).join('L');
-  pc.push(['p'+v.id+k,`<g><path d="${d}" fill="none" stroke="#3d454c" stroke-width="11" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${on?'#4fb0ff':'#8d959b'}" stroke-width="6" stroke-linejoin="round"${on?' stroke-dasharray="10 6"':''}/></g>`])}}
- for(const w of wires){const A=portXY(w.a),B=portXY(w.b);if(!A||!B)continue;
-  const d='M'+route(A,B,((w.id*7)%9-4)*2.5).map(p=>p.x.toFixed(1)+' '+p.y.toFixed(1)).join('L'),col=WC[w.c][1];
+ for(const v of items)if((v.t==='valve'||v.t==='pump')&&v.o){const on=FLOW[v.id];for(const{end:k,d}of pipePaths(items,v))
+  pc.push(['p'+v.id+k,`<g><path d="${d}" fill="none" stroke="#3d454c" stroke-width="11" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${on?'#4fb0ff':'#8d959b'}" stroke-width="6" stroke-linejoin="round"${on?' stroke-dasharray="10 6"':''}/></g>`])}
+ for(const w of wires){const d=wirePath(items,w);if(!d)continue;const col=WC[w.c][1];
   pc.push(['w'+w.id,`<g class="w${selW===w.id?' on':''}${R&&R.scw.has(w.id)?' sc':''}" data-w="${w.id}"><path class="wo" d="${d}"/><path class="wc" d="${d}" stroke="${col}"/>${w.c===5?`<path class="wc" d="${d}" stroke="#ffd200" stroke-dasharray="7 7" stroke-width="1.6"/>`:''}<path class="wh" d="${d}"/></g>`])}
  const U=new Set();wires.forEach(w=>{U.add(w.a);U.add(w.b)});
  for(const[k,x,y,c]of pts)pc.push(['k'+k,`<g><circle class="pt${wStart===k?' st':''}${U.has(k)?' used':''}" data-k="${k}" cx="${x}" cy="${y}" r="5.5" fill="${c}"/>`+(U.has(k)?`<circle cx="${x}" cy="${y}" r="2.2" fill="#111" pointer-events="none"/>`:'')+'</g>']);
