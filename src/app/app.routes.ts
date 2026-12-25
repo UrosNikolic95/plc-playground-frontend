@@ -19,6 +19,29 @@ export const routes: Routes = [
     loadComponent: () => import('./rankings/rankings.component').then((m) => m.RankingsComponent),
     title: 'Rankings · PLC playground',
   },
+  // Debugging missions made by players: open to guests, whose repairs are not kept.
+  {
+    path: 'missions',
+    loadComponent: () => import('./missions/missions.component').then((m) => m.MissionsComponent),
+    title: 'Player missions · PLC playground',
+  },
+  {
+    path: 'missions/new',
+    canActivate: [authGuard],
+    loadComponent: () => import('./missions/new-mission.component').then((m) => m.NewMissionComponent),
+    title: 'Make a mission · PLC playground',
+  },
+  {
+    path: 'missions/new/:workspaceId',
+    canActivate: [authGuard],
+    loadComponent: () => import('./missions/make-mission.component').then((m) => m.MakeMissionComponent),
+    title: 'Make a mission · PLC playground',
+  },
+  {
+    path: 'missions/:id',
+    loadComponent: () => import('./missions/repair-mission.component').then((m) => m.RepairMissionComponent),
+    title: 'Debugging mission · PLC playground',
+  },
   {
     path: 'skills',
     canActivate: [authGuard],

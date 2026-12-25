@@ -1,12 +1,14 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { Catalog, MissionProgress, PassResult, PublicUser, Rankings, RankingKind, SaveData, Workspace, OwnSuggestion, ReviewedSuggestion, SuggestionStatus, OwnSkillPage, SkillPage, SkillProfileInput } from './api.types';
+import { DebugMission, DebugMissionSummary, MissionSource, MissionSourceBuild, NewDebugMission, Catalog, MissionProgress, PassResult, PublicUser, Rankings, RankingKind, SaveData, Workspace, OwnSuggestion, ReviewedSuggestion, SuggestionStatus, OwnSkillPage, SkillPage, SkillProfileInput } from './api.types';
 
-/** Save-queue keys for a free-build workspace look like `ws:<id>`; any other key is a mission id. */
+/** Save-queue keys: `ws:<id>` a free-build workspace, `dm:<id>` a repair of a debugging mission, otherwise a mission id. */
 const WS = 'ws:';
+const DM = 'dm:';
 
 export const workspaceKey = (id: string) => WS + id;
+export const repairKey = (id: string) => DM + id;
 
 @Injectable({ providedIn: 'root' })
 export class GameApiService {
@@ -28,8 +30,9 @@ export class GameApiService {
     return firstValueFrom(this.http.get<Record<string, SaveData>>('/api/saves'));
   }
 
-  /** Where a save-queue key is stored: a mission save or a workspace's build. */
+  /** Where a save-queue key is stored: a mission save, a workspace's build or a repair. */
   saveUrl(key: string) {
+    if (key.startsWith(DM)) return `/api/debug-missions/${key.slice(DM.length)}/attempt`;
     return key.startsWith(WS) ? `/api/workspaces/${key.slice(WS.length)}/data` : `/api/saves/${key}`;
   }
 
@@ -86,6 +89,48 @@ export class GameApiService {
   /** Anyone may read a page its owner made public. */
   skillsOf(username: string) {
     return firstValueFrom(this.http.get<SkillPage>(`/api/skills/${encodeURIComponent(username)}`));
+  }
+
+  /* ---------- debugging missions ---------- */
+
+  debugMissions() {
+    return firstValueFrom(this.http.get<DebugMissionSummary[]>('/api/debug-missions'));
+  }
+
+  solvedDebugMissions() {
+    return firstValueFrom(this.http.get<string[]>('/api/debug-missions/solved'));
+  }
+
+  debugMission(id: string) {
+    return firstValueFrom(this.http.get<DebugMission>(`/api/debug-missions/${id}`));
+  }
+
+  /** The player's repair so far; `data` is null before the first change. */
+  repair(id: string) {
+    return firstValueFrom(
+      this.http.get<{ data: SaveData | null; solved: boolean }>(`/api/debug-missions/${id}/attempt`),
+    );
+  }
+
+  recordRepair(id: string) {
+    return firstValueFrom(this.http.post<void>(`/api/debug-missions/${id}/solve`, {}));
+  }
+
+  missionSources() {
+    return firstValueFrom(this.http.get<MissionSource[]>('/api/debug-missions/sources'));
+  }
+
+  missionSource(id: string) {
+    return firstValueFrom(this.http.get<MissionSourceBuild>(`/api/debug-missions/sources/${id}`));
+  }
+
+  publishMission(mission: NewDebugMission) {
+    return firstValueFrom(this.http.post<{ id: string }>('/api/debug-missions', mission));
+  }
+
+  /** Its author or the developer only. */
+  deleteMission(id: string) {
+    return firstValueFrom(this.http.delete<void>(`/api/debug-missions/${id}`));
   }
 
   /* ---------- suggestions ---------- */

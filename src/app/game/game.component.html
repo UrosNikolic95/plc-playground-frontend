@@ -1,5 +1,3 @@
-<app-part-defs />
-
 <header>
  <h1>PLC playground</h1>
  <p>Build the cabinet, draw the machine above it, wire the two together, program the PLC and press Start. Parts clip onto DIN rails; wires route through the ducts.</p>
@@ -11,6 +9,7 @@
   } @else {
    <span class="save guest">Playing as a guest: nothing is saved</span>
   }
+  <a class="btn" routerLink="/missions" title="Repair machines other players broke, or make a mission yourself">Player missions</a>
   <a class="btn" routerLink="/rankings">Rankings</a>
   @if (member) {
    <a class="btn" routerLink="/skills" title="A page that shows what you can do">My skills</a>
@@ -28,41 +27,7 @@
  </div>
 </header>
 
-<main>
- <nav id="bar" aria-label="Parts toolbar"></nav>
-
- <section>
-  <div class="top">
-   <div class="seg" role="group" aria-label="Mode">
-    <button type="button" id="m-build" data-m="build" aria-pressed="true">Build</button>
-    <button type="button" id="m-wire" data-m="wire" aria-pressed="false">Wire</button>
-    <button type="button" id="m-op" data-m="op" aria-pressed="false">Operate</button>
-   </div>
-   <div id="wcols" role="group" aria-label="Wire colour"></div>
-  </div>
-  <div id="stage">
-   <div id="world">
-    <div id="mz"><b>Machine diagram</b><span>Field devices: buttons, sensors, tanks, motors</span></div>
-    <div id="frame"><div class="tag"><span>+CP1 control cabinet · 400 V 3~ / 24 V DC</span><span id="tagm">Mission 1</span></div></div>
-    <div id="plate"></div>
-    <svg id="wl" viewBox="0 0 1040 1220"><g id="wg"></g><line id="rub"/></svg>
-    <div id="ghost" class="it"></div>
-   </div>
-   <!-- Over the stage, not in the flow: showing it must not shift the page. -->
-   <div id="alarm" role="alert"></div>
-  </div>
-  <div class="ctl">
-   <button class="btn" id="undo" type="button">Undo</button>
-   <button class="btn" id="del" type="button">Delete</button>
-   <button class="btn" id="clear" type="button">Clear all</button>
-   <div id="status" aria-live="polite"></div>
-  </div>
-  <p class="tip">Build: place and drag parts; moving a rail carries its parts. Wire: click a screw, then another. Each screw takes one wire (a black dot marks a used one); branch through a distribution block or a jumper-bridged terminal row. Screws show live potential (red +24 V, blue 0 V, brown phase). Operate: hold push buttons, click switches and sensors. Esc cancels, Delete removes, Ctrl+Z undoes.</p>
- </section>
-
- <aside id="side">
-  <div class="card" id="info"><div id="infoTop"></div><div id="props"></div></div>
-  <div class="card">
+<app-workbench>
    <h2><label for="mission">Mission or example</label></h2>
    <select id="mission"></select>
    @if (mid() === 'free') {
@@ -82,33 +47,10 @@
                [title]="workspaces().length < 2 ? 'Your only workspace cannot be deleted' : ''">Delete</button>
       </div>
       @if (wsError()) { <p class="ws-err" role="alert">{{ wsError() }}</p> }
+      <p class="ws-note">Once a workspace passes every check, other players can copy it to make debugging missions.</p>
      </div>
     } @else if (!member) {
      <p class="ws-note"><a routerLink="/login">Log in</a> to keep several free-build workspaces.</p>
     }
    }
-   <p id="brief"></p>
-   <button class="btn" id="restart" type="button" style="margin:-4px 0 14px">Restart from the beginning</button>
-   <ul id="checks"></ul>
-   <div id="verdict"></div>
-  </div>
-  <div class="card"><h2>Connection check</h2><div id="wsum"></div><div id="wchk"></div></div>
-  <div class="card">
-   <h2><label for="prog">PLC program</label></h2>
-   <div class="prow"><button class="btn" id="runbtn" type="button">Switch to STOP</button><span id="plcst"></span></div>
-   <textarea id="prog" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
-   <div class="prow"><button class="btn pri" id="dl" type="button">Load to PLC</button><span id="perr"></span></div>
-   <details><summary>Program syntax</summary>
-<pre>// one statement per line
-Q0.0 = (I0.0 OR Q0.0) AND NOT I0.1
-SET M0.0 = I0.2
-RESET M0.0 = I0.3
-Q0.1 = TON(I0.4, 2s)    // on-delay
-Q0.2 = TOF(I0.5, 500ms) // off-delay</pre>
-   AND, OR, XOR, NOT (or &amp; | ^ !). I = inputs, Q = outputs, M = memory bits. Modules plugged in to the right of the CPU get addresses in order: first DI is I0.0–I0.7, next I1; first DQ is Q0.0–Q0.7.</details>
-  </div>
-  <div class="card"><h2>I/O list</h2><div id="iol"></div></div>
-  <div class="card"><h2>Bill of materials</h2><div id="bom"></div></div>
- </aside>
-</main>
-
+</app-workbench>

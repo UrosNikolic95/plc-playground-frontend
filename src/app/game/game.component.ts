@@ -7,7 +7,7 @@ import { GameApiService, workspaceKey } from '../core/game-api.service';
 import { SaveQueue, SaveState } from '../core/save-queue';
 import { createEngine } from './engine/engine';
 import { EngineHandle } from './engine/types';
-import { PartDefsComponent } from './part-defs.component';
+import { WorkbenchComponent } from './workbench.component';
 
 const LABELS: Record<SaveState | 'loading', string> = {
   loading: 'Loading…',
@@ -37,7 +37,8 @@ function storedWorkspace() {
  */
 @Component({
   selector: 'app-game',
-  imports: [RouterLink, PartDefsComponent],
+  imports: [RouterLink, WorkbenchComponent],
+  host: { class: 'play' },
   templateUrl: './game.component.html',
   // The ported markup relies on the spaces between inline elements.
   preserveWhitespaces: true,

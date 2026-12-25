@@ -27,6 +27,8 @@ export interface SavedItem {
   x: number;
   y: number;
   o?: Record<string, unknown>;
+  /** Only in debugging missions: the part does not do its job. */
+  broken?: boolean;
 }
 
 export interface SavedWire {
@@ -34,6 +36,8 @@ export interface SavedWire {
   a: string;
   b: string;
   c: number;
+  /** Only in debugging missions: the wire is there but carries nothing. */
+  burnt?: boolean;
 }
 
 /** One mission's layout, wiring, part settings, program and RUN/STOP state. */
@@ -100,6 +104,50 @@ export interface Workspace {
   passesChecks: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+/** A player-made debugging mission in the list. */
+export interface DebugMissionSummary {
+  id: string;
+  title: string;
+  brief: string;
+  author: string;
+  faults: number;
+  solvedBy: number;
+  createdAt: string;
+}
+
+export interface DebugMission extends DebugMissionSummary {
+  /** The working machine, to compare a repair with. */
+  source: SaveData;
+  /** The faulty machine. */
+  data: SaveData;
+}
+
+/** A working workspace, of any player, a mission can be made from. */
+export interface MissionSource {
+  id: string;
+  name: string;
+  username: string;
+  mine: boolean;
+  parts: number;
+  wires: number;
+}
+
+export interface MissionSourceBuild {
+  id: string;
+  name: string;
+  username: string;
+  version: string;
+  data: SaveData;
+}
+
+export interface NewDebugMission {
+  workspaceId: string;
+  version: string;
+  title: string;
+  brief: string;
+  data: SaveData;
 }
 
 export type RankingKind = 'passed' | 'workspaces' | 'clean';

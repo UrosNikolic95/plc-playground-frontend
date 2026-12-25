@@ -1,0 +1,82 @@
+<app-part-defs />
+
+<main>
+ @if (kind() !== 'make') {
+  <nav id="bar" aria-label="Parts toolbar"></nav>
+ }
+
+ <section>
+  <div class="top">
+   <div class="seg" role="group" aria-label="Mode">
+    @if (kind() !== 'make') {
+     <button type="button" id="m-build" data-m="build" aria-pressed="true">Build</button>
+    }
+    <button type="button" id="m-wire" data-m="wire" aria-pressed="false">Wire</button>
+    <button type="button" id="m-op" data-m="op" aria-pressed="false">Operate</button>
+   </div>
+   <div id="wcols" role="group" aria-label="Wire colour"></div>
+  </div>
+  <div id="stage">
+   <div id="world">
+    <div id="mz"><b>Machine diagram</b><span>Field devices: buttons, sensors, tanks, motors</span></div>
+    <div id="frame"><div class="tag"><span>+CP1 control cabinet · 400 V 3~ / 24 V DC</span><span id="tagm"></span></div></div>
+    <div id="plate"></div>
+    <svg id="wl" viewBox="0 0 1040 1220"><g id="wg"></g><line id="rub"/></svg>
+    <div id="ghost" class="it"></div>
+   </div>
+   <!-- Over the stage, not in the flow: showing it must not shift the page. -->
+   <div id="alarm" role="alert"></div>
+  </div>
+  <div class="ctl">
+   @if (kind() !== 'game') {
+    <button class="btn pri" id="fault" type="button" disabled></button>
+   }
+   <button class="btn" id="undo" type="button">Undo</button>
+   <button class="btn" id="del" type="button">{{ kind() === 'make' ? 'Remove wire' : 'Delete' }}</button>
+   @if (kind() === 'game') {
+    <button class="btn" id="clear" type="button">Clear all</button>
+   }
+   <div id="status" aria-live="polite"></div>
+  </div>
+  @switch (kind()) {
+   @case ('make') {
+    <p class="tip">Click a wire to burn or remove it. Click a part to break it. To wire something wrong, remove its wire, then click one screw and another. A burnt wire and a broken part look normal to the players who repair the machine. Try the result in Operate.</p>
+   }
+   @case ('repair') {
+    <p class="tip">Try the machine in Operate and watch the I/O list. In Wire, each screw shows its live potential (red +24 V, blue 0 V, brown phase, white nothing): a wire with different colours at its ends carries nothing. Select a wire or a part and press Replace to put in a new one; you can also remove wires and run new ones. Ctrl+Z undoes.</p>
+   }
+   @default {
+    <p class="tip">Build: place and drag parts; moving a rail carries its parts. Wire: click a screw, then another. Each screw takes one wire (a black dot marks a used one); branch through a distribution block or a jumper-bridged terminal row. Screws show live potential (red +24 V, blue 0 V, brown phase). Operate: hold push buttons, click switches and sensors. Esc cancels, Delete removes, Ctrl+Z undoes.</p>
+   }
+  }
+ </section>
+
+ <aside id="side">
+  <div class="card" id="info"><div id="infoTop"></div><div id="props"></div></div>
+  <div class="card">
+   <ng-content />
+   <p id="brief"></p>
+   <button class="btn" id="restart" type="button" style="margin:-4px 0 14px">Restart from the beginning</button>
+   <ul id="checks"></ul>
+   <div id="verdict"></div>
+  </div>
+  <div class="card"><h2>Connection check</h2><div id="wsum"></div><div id="wchk"></div></div>
+  <div class="card">
+   <h2><label for="prog">PLC program</label></h2>
+   <div class="prow"><button class="btn" id="runbtn" type="button">Switch to STOP</button><span id="plcst"></span></div>
+   <textarea id="prog" [readOnly]="kind() === 'make'" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+   <div class="prow">@if (kind() !== 'make') {<button class="btn pri" id="dl" type="button">Load to PLC</button>}<span id="perr"></span></div>
+   <details><summary>Program syntax</summary>
+<pre>// one statement per line
+Q0.0 = (I0.0 OR Q0.0) AND NOT I0.1
+SET M0.0 = I0.2
+RESET M0.0 = I0.3
+Q0.1 = TON(I0.4, 2s)    // on-delay
+Q0.2 = TOF(I0.5, 500ms) // off-delay</pre>
+   AND, OR, XOR, NOT (or &amp; | ^ !). I = inputs, Q = outputs, M = memory bits. Modules plugged in to the right of the CPU get addresses in order: first DI is I0.0–I0.7, next I1; first DQ is Q0.0–Q0.7.</details>
+  </div>
+  <div class="card"><h2>I/O list</h2><div id="iol"></div></div>
+  <div class="card"><h2>Bill of materials</h2><div id="bom"></div></div>
+ </aside>
+</main>
+

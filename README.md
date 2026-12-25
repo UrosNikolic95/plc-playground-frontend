@@ -24,6 +24,10 @@ npm test         # vitest unit tests
   of a saved build.
 - `src/app/skills` – a player's skills page: `/skills` to edit it, `/skills/<username>` to share it. A shown workspace
   opens in a window that runs the engine with `view: true`: operating only, with no editing controls.
+- `src/app/game/workbench.component.*` – the working area shared by the game and the debugging missions.
+- `src/app/missions` – debugging missions made by players: `/missions` lists them, `/missions/new` makes one from a copy of any
+  working workspace, `/missions/<id>` repairs one. The engine runs with `debug`: burnt wires and broken parts, and a
+  repair passes when the machine answers every button, sensor and tank level as the original does.
 - `src/app/core` – API types and service, auth (JWT in localStorage, interceptor, guards), save queue.
 
 Names, help text and mission briefs come from the backend catalog.

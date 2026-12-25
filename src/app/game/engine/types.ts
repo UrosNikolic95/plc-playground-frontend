@@ -7,6 +7,13 @@ export interface EngineHost {
    * moved, wired or set, and `save` is never called.
    */
   view?: boolean;
+  /**
+   * A debugging mission, open under the mission id "debug". With `make` its
+   * author puts faults into the working `source` (only wiring, burning and
+   * breaking; `verdict` tells when it can be published). Otherwise a player
+   * repairs `data` until it behaves like `source`.
+   */
+  debug?: { make: boolean; brief: string; source: SaveData; data: SaveData };
   catalog: { parts: CatalogPart[]; missions: CatalogMission[] };
   /** Saved state to start from: the open mission and every mission's save. */
   initial: { mid: string; saves: Record<string, SaveData> };

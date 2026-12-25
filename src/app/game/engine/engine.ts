@@ -9,8 +9,9 @@ import type { EngineHandle, EngineHost } from './types';
 
 export function createEngine(root: HTMLElement, host: EngineHost): EngineHandle {
 // host: a view-only page has no editing controls; a stand-in outside the page takes their place.
-const VIEW=!!host.view,stand=new Map();
-const $=i=>root.querySelector('#'+i)||(VIEW?stand.get(i)||(stand.set(i,document.createElement('div')),stand.get(i)):null);
+// DBG: a debugging mission; MAKE: its author putting the faults in, otherwise a player repairing it.
+const VIEW=!!host.view,DBG=host.debug,MAKE=!!DBG&&DBG.make,stand=new Map();
+const $=i=>root.querySelector('#'+i)||(VIEW||DBG?stand.get(i)||(stand.set(i,document.createElement('div')),stand.get(i)):null);
 const offs=[];const on=(t,ev,fn,o)=>{t.addEventListener(ev,fn,o);offs.push(()=>t.removeEventListener(ev,fn,o))};
 const G=5;
 
@@ -88,6 +89,13 @@ const MIS=[
  {id:'ex3',ex:1,name:'Example: Reversing motor',brief:'Finished example. S1 runs the motor forwards through K1, S2 backwards through K2, which swaps two phases. S3 stops. The program interlocks K1 and K2, and limit switches B1 and B2 stop each direction.',checks:EXC},
  {id:'ex4',ex:1,name:'Example: Pump with level control',brief:'Finished example: pump M1 keeps header tank T2 topped up while consumers draw from it. In Operate, turn S1 to I (auto). When T2 falls below low-level switch B1 (30 %), K1 starts the pump, which sucks from the bottom of storage tank T1 and pushes into the top of T2 until high-level switch B2 (85 %) trips. If T1 drops below B3 (25 %) the pump stops so it never runs dry, and valve Y1 refills T1 until 5 s after B3 is covered again (red lamp H2). Select the pump to see or change its suction, discharge and flow.',checks:EXC}
 ];
+if(DBG)MIS.push({id:'debug',name:'Debugging mission',brief:DBG.brief,checks:MAKE?[
+  ['The machine you copied works',()=>srcOk],
+  ['At least one fault made',()=>faults().n>0],
+  ['The machine no longer does everything it should',s=>faults().n>0&&!(healthy(s)&&works())]]
+ :[...MIS.find(m=>m.id==='free').checks,
+  ['No burnt wire or broken part left in the machine',()=>!items.some(i=>i.broken)&&!wires.some(w=>w.burnt)],
+  ['The machine does everything the original did',s=>healthy(s)&&!items.some(i=>i.broken)&&!wires.some(w=>w.burnt)&&works()]]});
 const mk=(id,t,x,y,o)=>{const z=P[t].k==='fld'?MA:PL;return{id,t,x:x+z.x,y:y+z.y,...(o?{o}:{})}};
 const START={
  m1:{items:[mk(1,'ductH',180,190),mk(2,'railL',180,300),mk(3,'main',190,254)]},
@@ -131,6 +139,8 @@ const START={
    ['22.c','11.1'],['4.4','11.3'],['4.6','11.5'],['11.2','17.U'],['11.4','17.W'],['11.6','17.V'],['8.c1','16.X1'],['21.d','16.X2']]};
  for(const k of['ex1','ex2','ex3','ex4','m5','m6'])START[k].wires=wl(START[k].items,START[k].wires);
 }
+
+if(DBG)START.debug=MAKE?DBG.source:DBG.data;
 
 /* ---------- host: names, help text and briefs come from the backend catalog ---------- */
 for(const p of host.catalog.parts)if(P[p.type]){P[p.type].n=p.name;INFO[p.type]=[p.what,p.how]}
@@ -225,19 +235,19 @@ function solve(st){
  let cur={en:{},psu:{},cpu:{},sp:{}},key='',U,lab;
  for(let it=0;it<10;it++){
   U=uf();lab={};
-  for(const w of wires)U.uni(w.a,w.b);
+  for(const w of wires)if(!w.burnt)U.uni(w.a,w.b);
   for(const[a,b]of jLinks())U.uni(a,b);
-  for(const i of items){const d=P[i.t],p=i.id+'.';if(d.L)for(const[a,b]of d.L)U.uni(p+a,p+b);const c=COND[i.t];if(c)for(const[a,b]of c(st.press[i.id],cur.en[i.id]))U.uni(p+a,p+b)}
+  for(const i of items){const d=P[i.t],p=i.id+'.';if(d.L&&!(i.broken&&BREAKS[i.t]))for(const[a,b]of d.L)U.uni(p+a,p+b);const c=COND[i.t];if(c)for(const[a,b]of c(i.broken?0:st.press[i.id],cur.en[i.id]))U.uni(p+a,p+b)}
   const add=(k,l)=>{const r=U.find(k);(lab[r]||(lab[r]=new Set())).add(l)};
   for(const i of items){const p=i.id+'.';
    if(i.t==='feed')['L1','L2','L3','N','PE'].forEach(n=>add(p+n,n));
    else if(i.t==='psu'&&cur.psu[i.id]){add(p+'p1','P24');add(p+'m1','M0')}
-   else if(i.t==='dq'){const a=AM.m.get(i.id);if(a&&cur.cpu[AM.cpu])for(let c=0;c<8;c++)if(st.q['Q'+a.b+'.'+c])add(p+'c'+c,'P24')}
+   else if(i.t==='dq'){const a=AM.m.get(i.id);if(a&&cur.cpu[AM.cpu]&&!i.broken)for(let c=0;c<8;c++)if(st.q['Q'+a.b+'.'+c])add(p+'c'+c,'P24')}
    else if((i.t==='prox'||i.t==='photo'||i.t==='lvl')&&cur.sp[i.id]&&act(i,st))add(p+'BK','P24');
   }
   const has=(k,l)=>{const s=lab[U.find(k)];return!!s&&s.has(l)},pw=(a,b)=>(has(a,'P24')&&has(b,'M0'))||(has(b,'P24')&&has(a,'M0'));
   const nx={en:{},psu:{},cpu:{},sp:{}};
-  for(const i of items){const p=i.id+'.';switch(i.t){
+  for(const i of items){if(i.broken)continue;const p=i.id+'.';switch(i.t){
    case'psu':nx.psu[i.id]=['L1','L2','L3'].some(l=>has(p+'L',l))&&has(p+'N','N');break;
    case'cpu':nx.cpu[i.id]=has(p+'L+','P24')&&has(p+'M','M0');break;
    case'prox':case'photo':case'lvl':nx.sp[i.id]=has(p+'BN','P24')&&has(p+'BU','M0');break;
@@ -251,9 +261,9 @@ function solve(st){
  const cpuOn=!!(AM.cpu&&cur.cpu[AM.cpu]);
  for(const i of items){const p=i.id+'.';
   if(i.t==='motor'||i.t==='conv'||i.t==='pump'){const ph=['U','V','W'].map(n=>{const s=lab[U.find(p+n)];const l=s?[...s].filter(x=>/^L[123]$/.test(x)):[];return l.length===1?+l[0][1]:0});
-   if(ph.every(Boolean)&&new Set(ph).size===3){const inv=(ph[0]>ph[1])+(ph[0]>ph[2])+(ph[1]>ph[2]);r.mot[i.id]=inv%2?-1:1}}
+   if(!i.broken&&ph.every(Boolean)&&new Set(ph).size===3){const inv=(ph[0]>ph[1])+(ph[0]>ph[2])+(ph[1]>ph[2]);r.mot[i.id]=inv%2?-1:1}}
   const a=AM.m.get(i.id);
-  if(a&&cpuOn&&i.t==='di')r.di[i.id]=[...Array(8)].map((_,c)=>has(p+'c'+c,'P24')?'1':'0').join('');
+  if(a&&cpuOn&&i.t==='di')r.di[i.id]=[...Array(8)].map((_,c)=>!i.broken&&has(p+'c'+c,'P24')?'1':'0').join('');
   if(a&&cpuOn&&i.t==='dq')r.dq[i.id]=[...Array(8)].map((_,c)=>st.q['Q'+a.b+'.'+c]?'1':'0').join('');
  }
  const bad=new Set();
@@ -288,6 +298,68 @@ function runTest(){
  return{...out,start:s1,stop:s2,estop:e1&&e2,lamp:s1&&l1&&l2&&!!lp,fwd,pe,hard,alarm:e1&&a1&&a2};
 }
 
+/* ---------- host: debugging missions ---------- */
+// What each part no longer does once broken. Switches keep their contact at rest.
+const BREAKS={main:'It passes no current.',mcb:'It passes no current.',fuse:'It passes no current.',psu:'It gives no 24 V.',cpu:'It never starts.',di:'It reads every input as 0.',dq:'It switches no output on.',
+ cont:'Its coil never pulls in.',rel:'Its coil never pulls in.',pb:'Its contact never closes.',sel:'Its contact never closes.',limit:'Its contact never closes.',pbs:'Its contact never opens.',estop:'Its contact never opens.',
+ prox:'Its output never switches on.',photo:'Its output never switches on.',lvl:'Its output never switches on.',lampG:'It never lights.',lampR:'It never lights.',motor:'It never turns.',conv:'It never turns.',pump:'It never turns.',valve:'It never opens.'};
+const wkey=w=>[w.a,w.b].sort().join('|');
+/** The author's faults so far, counted as the server does (faults.ts). */
+function faults(){
+ const was=new Set(DBG.source.wires.map(wkey)),is=new Set(wires.map(wkey)),gone=[...was].filter(k=>!is.has(k)).length,added=[...is].filter(k=>!was.has(k)).length;
+ const burnt=wires.filter(w=>w.burnt).length,broken=items.filter(i=>i.broken).length,wiring=Math.max(gone,added),c=(n,t)=>n&&n+' '+t+(n===1?'':'s');
+ return{n:burnt+broken+wiring,text:[c(broken,'broken part'),c(burnt,'burnt wire'),c(wiring,'wiring change')].filter(Boolean).join(', ')||'No faults yet'};
+}
+const healthy=s=>MIS.find(m=>m.id==='free').checks.every(([,f])=>f(s));
+let srcOk=null;
+// Whether the machine behaves as the original: both are put through the same presses, switch
+// positions and tank levels, and every motor, valve and lamp must answer alike. How it is wired
+// or programmed does not matter.
+let refRun=null,wkKey='',wkOk=false;
+function works(){
+ const key=JSON.stringify([items.map(i=>[i.id,i.t,i.x,i.y,i.broken,i.o&&i.o.inv]),wires.map(w=>[w.a,w.b,w.burnt]),PROG.src,SIM.run]);
+ if(key!==wkKey){wkKey=key;
+  if(!refRun){const src=inflate(DBG.source),out=[];withBuild(src.items,src.wires,compile(DBG.source.prog),()=>exercise(src.items,true,v=>(out.push(v),true)));refRun={src:src.items,out}}
+  let n=0;const now=items.map(i=>({...i,o:i.o&&{...i.o}}));
+  wkOk=withBuild(now,wires,PROG,()=>exercise(refRun.src,SIM.run,v=>v===refRun.out[n++]))&&n===refRun.out.length}
+ return wkOk;
+}
+function withBuild(its,ws,prog,job){
+ const keep=[items,wires,V,AM,PROG];
+ try{items=its;wires=ws;PROG=prog;V=validate();AM=amap();return job()}finally{[items,wires,V,AM,PROG]=keep}
+}
+function exercise(src,run,see){
+ // The original's parts in this machine: the same one, or its replacement of the same type.
+ const M=new Map(),left=new Set(items);
+ for(const i of src){const j=items.find(x=>x.id===i.id&&x.t===i.t);if(j){M.set(i,j);left.delete(j)}}
+ for(const i of src)if(!M.has(i)){const j=[...left].find(x=>x.t===i.t);if(j){M.set(i,j);left.delete(j)}}
+ const outs=src.filter(i=>MACHINES.includes(i.t)||i.t==='lampG'||i.t==='lampR'),sels=src.filter(i=>i.t==='sel'),tanks=src.some(i=>i.t==='lvl')?src.filter(i=>i.t==='tank'):[];
+ const devs=[...src.filter(i=>P[i.t].op),...tanks];
+ if([...outs,...devs].some(i=>!M.has(i)))return false;
+ let st,r;const look=()=>see((r.short?'!':'')+outs.map(i=>{const j=M.get(i);return r.mot[j.id]||(r.en[j.id]?1:0)}).join());
+ // Seen soon after each change, and again once every timer has run out.
+ const settle=()=>{for(let k=0;k<3;k++)r=step(st,100);if(!look())return false;r=step(st,6e5);r=step(st,100);return look()};
+ const put=(d,v)=>{const j=M.get(d);if(d.t==='tank'){j.o=j.o||{};j.o.lv=v}else st.press[j.id]=v};
+ const use=(d,last)=>{const on=st.press[M.get(d).id]?1:0;for(const v of d.t==='tank'?[2,98,2]:P[d.t].op==='m'||d.t==='estop'?[1,0]:last?[1-on,on]:[1-on]){put(d,v);if(!settle())return false}return true};
+ const turns=[...devs.map(d=>[d]),...devs.flatMap(a=>devs.filter(b=>b!==a).map(b=>[a,b]))].slice(0,sels.length?80:160);
+ for(const auto of sels.length?[1,0]:[0])for(const t of turns){
+  st={press:{},q:{},m:{},tim:{},run};for(const k of tanks)put(k,50);for(const s of sels)put(s,auto);
+  if(!settle())return false;
+  for(let n=0;n<t.length;n++)if(!use(t[n],n===t.length-1))return false;
+ }
+ return true;
+}
+/** The one button for faults: the author burns or breaks what is selected, a player replaces it. */
+function faultButton(){
+ const b=$('fault'),w=wires.find(w=>w.id===selW),i=byId(sel),ok=!!(w||i&&BREAKS[i.t]);b.disabled=!ok;
+ b.textContent=MAKE?(w?(w.burnt?'Undo the burn':'Burn wire'):ok?(i.broken?'Undo the break':'Break part'):'Burn or break'):w?'Replace wire':ok?'Replace part':'Replace';
+}
+function useFault(){
+ const w=wires.find(w=>w.id===selW),x=w||byId(sel),f=w?'burnt':'broken';if(!x||(!w&&!BREAKS[x.t]))return;
+ if(MAKE||x[f]){const was=x[f];push();x[f]=!was;sync();if(!MAKE)status(w?'The old wire was burnt through. The new one is in.':'The old part was broken. The new one is in.')}
+ else status(w?'The old wire was fine: the fault is somewhere else.':'The old part was fine: the fault is somewhere else.');
+}
+
 /* ---------- host: free-build checks ---------- */
 const MACHINES=['motor','conv','pump','valve'];
 function allWired(){
@@ -299,7 +371,7 @@ function allWired(){
 // interlocked reversing pair. Tried at rest and with every NO contact closed.
 let mdKey='',mdOk=false;
 function machinesDriven(){
- const key=JSON.stringify([items.map(i=>[i.id,i.t,i.t==='term'||kind(i.t)==='jmp'?[i.x,i.y]:0]),wires.map(w=>[w.a,w.b]),[...AM.m],AM.cpu]);
+ const key=JSON.stringify([items.map(i=>[i.id,i.t,i.t==='term'||kind(i.t)==='jmp'?[i.x,i.y]:0]),wires.map(w=>[w.a,w.b,w.burnt]),items.filter(i=>i.broken).map(i=>i.id),[...AM.m],AM.cpu]);
  if(key!==mdKey){mdKey=key;mdOk=tryMachines()}
  return mdOk;
 }
@@ -361,7 +433,7 @@ function drawWires(force){
  for(const v of items)if((v.t==='valve'||v.t==='pump')&&v.o){const on=FLOW[v.id];for(const{end:k,d}of pipePaths(items,v))
   pc.push(['p'+v.id+k,`<g><path d="${d}" fill="none" stroke="#3d454c" stroke-width="11" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${on?'#4fb0ff':'#8d959b'}" stroke-width="6" stroke-linejoin="round"${on?' stroke-dasharray="10 6"':''}/></g>`])}
  for(const w of wires){const d=wirePath(items,w);if(!d)continue;const col=WC[w.c][1];
-  pc.push(['w'+w.id,`<g class="w${selW===w.id?' on':''}${R&&R.scw.has(w.id)?' sc':''}" data-w="${w.id}"><path class="wo" d="${d}"/><path class="wc" d="${d}" stroke="${col}"/>${w.c===5?`<path class="wc" d="${d}" stroke="#ffd200" stroke-dasharray="7 7" stroke-width="1.6"/>`:''}<path class="wh" d="${d}"/></g>`])}
+  pc.push(['w'+w.id,`<g class="w${selW===w.id?' on':''}${MAKE&&w.burnt?' burnt':''}${R&&R.scw.has(w.id)?' sc':''}" data-w="${w.id}"><path class="wo" d="${d}"/><path class="wc" d="${d}" stroke="${col}"/>${w.c===5?`<path class="wc" d="${d}" stroke="#ffd200" stroke-dasharray="7 7" stroke-width="1.6"/>`:''}<path class="wh" d="${d}"/></g>`])}
  const U=new Set();wires.forEach(w=>{U.add(w.a);U.add(w.b)});
  for(const[k,x,y,c]of pts)pc.push(['k'+k,`<g><circle class="pt${wStart===k?' st':''}${U.has(k)?' used':''}" data-k="${k}" cx="${x}" cy="${y}" r="5.5" fill="${c}"/>`+(U.has(k)?`<circle cx="${x}" cy="${y}" r="2.2" fill="#111" pointer-events="none"/>`:'')+'</g>']);
  renderKeyed(wg,wcache,pc);
@@ -442,7 +514,7 @@ function drawChecks(){
 let infsig='';
 function drawInfo(){
  const i=byId(sel),t=i?i.t:tool;let h;
- if(!t)h=`<h2>Selected part</h2><p class="m">Select a part on the plate or in the machine diagram${VIEW?'':', or pick one in the toolbar,'} to see what it does and how ${VIEW?'it is wired':'to wire it'}.</p>`;
+ if(!t)h=`<h2>Selected part</h2><p class="m">Select a part on the plate or in the machine diagram${VIEW||MAKE?'':', or pick one in the toolbar,'} to see what it does and how ${VIEW?'it is wired':'to wire it'}.</p>`;
  else{
   const d=P[t],[what,how]=INFO[t]||['',''];
   h=`<h2>${i?'Selected part':'Placing'}</h2><strong>${i&&TAG.get(i.id)?TAG.get(i.id)+' ':''}${d.n}</strong>${i&&FA.get(i.id)?`<span class="m">${FA.get(i.id).join(' ')}</span>`:''}${i&&AM.m.get(i.id)?`<span class="m">address ${AM.m.get(i.id).k+AM.m.get(i.id).b}.0–.7</span>`:''}<h3>What it is for</h3><p>${what}</p><h3>How to connect it</h3><p>${how}</p>`;
@@ -461,6 +533,7 @@ function drawInfo(){
 let propSig='';
 function drawProps(){
  if(VIEW)return; // host: settings are for building
+ if(MAKE){const i=byId(sel),h=i&&BREAKS[i.t]?`<div class="iss"><div class="l${i.broken?2:0}">${i.broken?'Broken.':'If you break it:'} ${BREAKS[i.t]}</div></div>`:'';if(h!==propSig){propSig=h;$('props').innerHTML=h}return}
  const i=byId(sel),key=i&&i.o&&['tank','valve','lvl','pump'].includes(i.t)?i.id+'|'+i.t+'|'+items.filter(x=>x.t==='tank').map(x=>x.id).join():'',el=$('props');
  if(key!==propSig){propSig=key;let h='';
   if(key&&i.t==='tank')h='<h3>Settings</h3><label class="pl" for="pr-lv">Level <output id="pr-lvo"></output></label><input type="range" id="pr-lv" min="0" max="100" step="1"><label class="pl" for="pr-out">Constant outflow to consumers <output id="pr-outo"></output></label><input type="range" id="pr-out" min="0" max="10" step="0.5"><p class="m" id="pr-links"></p>';
@@ -503,7 +576,7 @@ function sync(){
   const pr=V.prob.get(i.id);
   el.style.cssText=`left:${i.x}px;top:${i.y}px;width:${i.w}px;height:${i.h}px;z-index:${k==='rail'?1:k==='duct'?2:k==='jmp'?4:3}`;
   el.classList.toggle('r',k==='rail'||k==='duct'||k==='jmp');el.classList.toggle('f',k==='fld');el.classList.toggle('lv',i.t==='lvl');el.classList.toggle('op',!!P[i.t].op);
-  el.classList.toggle('bad',!!pr);el.classList.toggle('sel',sel===i.id);
+  el.classList.toggle('bad',!!pr);el.classList.toggle('broken',MAKE&&!!i.broken);el.classList.toggle('sel',sel===i.id);
   el.title=(TAG.get(i.id)?TAG.get(i.id)+' ':'')+P[i.t].n+(pr?': '+pr.join(', '):'');
   if(k==='fld')el.lastChild.textContent=(TAG.get(i.id)||'')+((FA.get(i.id)||[]).length?' · '+FA.get(i.id).join(' '):'');
  }
@@ -530,7 +603,7 @@ function paint(){
  // host: held for 400 ms after a short clears, so one that comes and goes between ticks does not blink.
  const al=$('alarm');if(R.short){shortT=Date.now();al.textContent='Short circuit: '+R.shortWhat+(VIEW?'.':'. Fix the highlighted wires.')}al.style.display=R.short||Date.now()-shortT<400?'block':'none';
  const cpu=AM.cpu&&byId(AM.cpu),on=cpu&&R.cpu[cpu.id];
- const ps=!items.some(i=>i.t==='cpu')?'No CPU in the cabinet':!cpu?'CPU not on a DIN rail':!on?'<span class="dot r"></span>CPU has no 24 V (wire L+ and M)':!PROG.fn?'<span class="dot a"></span>No valid program loaded':SIM.run?`<span class="dot g"></span><b>RUN</b> · ${PROG.n} statement${PROG.n===1?'':'s'}`:'<span class="dot a"></span><b>STOP</b>';
+ const ps=!items.some(i=>i.t==='cpu')?'No CPU in the cabinet':!cpu?'CPU not on a DIN rail':!on?'<span class="dot r"></span>'+(cpu.broken&&R.lab(cpu.id+'.L+')?.has('P24')&&R.lab(cpu.id+'.M')?.has('M0')?'CPU has 24 V but does not start':'CPU has no 24 V (wire L+ and M)'):!PROG.fn?'<span class="dot a"></span>No valid program loaded':SIM.run?`<span class="dot g"></span><b>RUN</b> · ${PROG.n} statement${PROG.n===1?'':'s'}`:'<span class="dot a"></span><b>STOP</b>';
  $('runbtn').textContent=SIM.run?'Switch to STOP':'Switch to RUN';
  let io='';
  for(const[id,a]of AM.m){if(a.k==='IW')continue;const b=(a.k==='I'?R.di[id]:R.dq[id])||'';for(let c=0;c<8;c++){const ad=a.k+a.b+'.'+c,who=CHT.get(ad);io+=`<div><code>${ad}</code><span class="${who?'':'u'}">${who?who.join(', '):'free'}</span><span class="dot${b[c]==='1'?(a.k==='I'?' g':' a'):''}"></span></div>`}}
@@ -547,22 +620,24 @@ function grade(){
 }
 function panel(){
  if(drag||VIEW)return;
- const M=mis(),s=ctx(),res=M.checks.map(([l,f])=>[l,!!f(s)]),done=res.filter(r=>r[1]).length;
+ const M=mis(),s=ctx();if(MAKE&&srcOk===null)srcOk=healthy(s);
+ const res=M.checks.map(([l,f])=>[l,!!f(s)]),done=res.filter(r=>r[1]).length;
  const{st,why}=grade();
  $('checks').innerHTML=res.map(([l,ok])=>`<li class="${ok?'ok':''}"><i>${ok?'✓':''}</i><span>${l}</span></li>`).join('');
  const v=$('verdict'),win=done===res.length;reportPass(M,win,st);
  v.classList.toggle('win',win);
- if(win){
+ if(win&&DBG)v.innerHTML=MAKE?`<strong>Ready to publish</strong>${faults().text}.`:'<strong>Repaired</strong>The machine does everything it should again.';
+ else if(win){
   const nx=MIS[MIS.indexOf(M)+1];
   v.innerHTML=`<strong>Passes inspection</strong><span class="st">${'★'.repeat(st)}${'☆'.repeat(3-st)}</span><br>${why}`+(nx&&nx.id!=='free'&&!nx.ex?`<br><button class="btn" type="button" data-next="${nx.id}">Next: ${nx.name.replace(/^Mission \d+: /,'')}</button>`:'');
- }else v.innerHTML=`<strong>${done} of ${res.length} checks</strong>Finish the list to pass inspection.`;
+ }else v.innerHTML=`<strong>${done} of ${res.length} checks</strong>${MAKE?faults().text+'.':DBG?'Find the faults and repair them.':'Finish the list to pass inspection.'}`;
  const cnt={};items.forEach(i=>cnt[i.t]=(cnt[i.t]||0)+1);
  const rows=Object.keys(P).filter(t=>cnt[t]).map(t=>`<div><span>${cnt[t]}×</span><span>${P[t].n}</span></div>`);
  if(wires.length)rows.push(`<div><span>${wires.length}×</span><span>Wire</span></div>`);
  $('bom').innerHTML=rows.length?rows.join(''):'<p>Nothing placed yet.</p>';
 }
 function status(t){
- const s=$('status'),i=byId(sel);
+ const s=$('status'),i=byId(sel);if(DBG)faultButton();
  if(t)s.innerHTML=t;
  else if(mode==='wire')s.innerHTML=wStart?`Wiring from <b>${pname(wStart)}</b>. Click another screw to connect; Esc cancels.`:selW?'Wire selected. Delete removes it.':'Click a screw terminal, then another, to run a wire. Click a wire to select it.';
  else if(mode==='op')s.innerHTML='Hold push buttons, click switches, the e-stop and sensors in the machine diagram to operate them.';
@@ -571,7 +646,7 @@ function status(t){
  else s.textContent='Pick a part in the toolbar to place it, or drag a placed part to move it.';
 }
 
-function save(){if(VIEW)return;S.saves[S.mid]={items:items.map(({id,t,x,y,o})=>({id,t,x,y,o})),wires:wires.map(w=>({...w})),prog:$('prog').value,run:SIM.run};host.save(S.mid,S.saves[S.mid])}
+function save(){if(VIEW)return;S.saves[S.mid]={items:items.map(({id,t,x,y,o,broken})=>({id,t,x,y,o,...(broken?{broken}:{})})),wires:wires.map(({burnt,...w})=>burnt?{...w,burnt}:w),prog:$('prog').value,run:SIM.run};host.save(S.mid,S.saves[S.mid])}
 function push(){undo.push(JSON.stringify({items,wires}));if(undo.length>80)undo.shift()}
 // Puts the tool down without sync(), whose save() would write the build being replaced over the new one.
 function dropTool(){tool=null;for(const b of root.querySelectorAll('.tool'))b.setAttribute('aria-pressed','false');world.classList.remove('placing');showGhost(null,{})}
@@ -582,12 +657,16 @@ function setMode(m){mode=m;wStart=null;selW=null;rub.style.display='none';
  if(m!=='build'&&tool){tool=null;for(const b of root.querySelectorAll('.tool'))b.setAttribute('aria-pressed','false');world.classList.remove('placing');showGhost(null,{})}
  drawWires(true);status();
 }
-function loadProg(){PROG=compile($('prog').value);SIM.q={};SIM.m={};SIM.tim={};const e=$('perr');e.classList.toggle('e',!!PROG.errs.length);e.textContent=PROG.errs.length?PROG.errs.join('\n'):`Loaded, ${PROG.n} statement${PROG.n===1?'':'s'}.`}
+function loadProg(){PROG=compile($('prog').value);PROG.src=$('prog').value;SIM.q={};SIM.m={};SIM.tim={};const e=$('perr');e.classList.toggle('e',!!PROG.errs.length);e.textContent=PROG.errs.length?PROG.errs.join('\n'):`Loaded, ${PROG.n} statement${PROG.n===1?'':'s'}.`}
+// host: a save's parts and wires as the engine holds them.
+function inflate(sv){
+ const items=(sv.items||[]).filter(r=>P[r.t]).map(r=>({id:r.id,t:r.t,x:+r.x,y:+r.y,w:P[r.t].w,h:P[r.t].h,o:r.t==='valve'||r.t==='pump'?vnorm(r.o):r.o?{...r.o}:defO(r.t),...(r.broken&&DBG?{broken:true}:{})}));
+ const ids=new Set(items.map(i=>i.id));
+ return{items,wires:(sv.wires||[]).filter(w=>ids.has(+w.a.split('.')[0])&&ids.has(+w.b.split('.')[0])).map(w=>({id:w.id,a:w.a,b:w.b,c:w.c|0,...(w.burnt&&DBG?{burnt:true}:{})}))};
+}
 function load(mid){
  S.mid=mid;const sv=S.saves[mid]||START[mid]||{items:[]};
- items=(sv.items||[]).filter(r=>P[r.t]).map(r=>({id:r.id,t:r.t,x:+r.x,y:+r.y,w:P[r.t].w,h:P[r.t].h,o:r.t==='valve'||r.t==='pump'?vnorm(r.o):r.o?{...r.o}:defO(r.t)}));
- const ids=new Set(items.map(i=>i.id));
- wires=(sv.wires||[]).filter(w=>ids.has(+w.a.split('.')[0])&&ids.has(+w.b.split('.')[0])).map(w=>({id:w.id,a:w.a,b:w.b,c:w.c|0}));
+ ({items,wires}=inflate(sv));
  nid=items.reduce((a,i)=>Math.max(a,i.id),0)+1;wid=wires.reduce((a,w)=>Math.max(a,w.id),0)+1;undo=[];sel=null;selW=null;drag=null;wStart=null;
  SIM={press:{},q:{},m:{},tim:{},run:sv.run!==false};
  $('prog').value=sv.prog??START[mid]?.prog??DEFPROG;loadProg();
@@ -607,6 +686,7 @@ function showGhost(t,p){
 }
 function place(t,p){showGhost(t,p);if(!gpos)return;push();items.push({id:nid++,t,x:gpos.x,y:gpos.y,w:P[t].w,h:P[t].h,o:defO(t,gpos.x,gpos.y)});sync();showGhost(t,p)}
 function del(){
+ if(MAKE&&!selW)return; // host: an author changes only the wiring
  if(selW){push();wires=wires.filter(w=>w.id!==selW);selW=null;sync();return}
  const i=byId(sel);if(!i)return;push();
  const gone=new Set(items.filter(o=>o.id===i.id||V.rail.get(o.id)===i.id||(kind(i.t)==='rail'&&kind(o.t)==='jmp'&&jOnRail(o,i))).map(o=>o.id));
@@ -689,6 +769,7 @@ on(window,'keydown',e=>{
  }
 });
 $('undo').onclick=doUndo;
+if(DBG)$('fault').onclick=useFault;
 $('del').onclick=del;
 $('clear').onclick=()=>{if(!items.length&&!wires.length)return;push();items=[];wires=[];sel=null;selW=null;sync()};
 drawMissionOptions();
@@ -713,7 +794,7 @@ let tk=0;const timer=setInterval(()=>{if(!items.length)return;R=step(SIM,100);fl
 function reportPass(M,win,stars){const vs=M.id+'|'+win;if(vs!==verSig){verSig=vs;host.verdict?.(M.id,win)}const sg=win&&!M.ex&&!drag?M.id+'|'+stars:'';if(sg&&sg!==passSig)host.passed(M.id,stars);passSig=sg}
 function drawMissionOptions(){const sl=$('mission'),cur=sl.value;sl.innerHTML=MIS.map(m=>`<option value="${m.id}">${m.name}${PRG[m.id]?' · '+'★'.repeat(PRG[m.id].stars)+'☆'.repeat(3-PRG[m.id].stars):''}</option>`).join('');if(cur)sl.value=cur}
 drawMissionOptions();
-{const sv=host.initial.saves||{};S={mid:MIS.some(m=>m.id===host.initial.mid)?host.initial.mid:'m1',saves:{...sv}};load(S.mid);if(VIEW)setMode('op')}
+{const sv=host.initial.saves||{};S={mid:MIS.some(m=>m.id===host.initial.mid)?host.initial.mid:'m1',saves:{...sv}};load(S.mid);if(VIEW||DBG)setMode(MAKE?'wire':'op')}
 return{
  destroy(){clearInterval(timer);cancelAnimationFrame(raf);ro.disconnect();offs.forEach(f=>f())},
  snapshot(){save();return{mid:S.mid,data:S.saves[S.mid]}},
