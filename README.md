@@ -22,7 +22,8 @@ npm test         # vitest unit tests
     so behaviour matches it; its contract with Angular is `types.ts`.
 - `src/app/game/engine/layout.ts`, `cabinet-svg.ts` – wire and pipe paths shared with the engine, and a still picture
   of a saved build.
-- `src/app/skills` – a player's skills page: `/skills` to edit it, `/skills/<username>` to share it.
+- `src/app/skills` – a player's skills page: `/skills` to edit it, `/skills/<username>` to share it. A shown workspace
+  opens in a window that runs the engine with `view: true`: operating only, with no editing controls.
 - `src/app/core` – API types and service, auth (JWT in localStorage, interceptor, guards), save queue.
 
-Names, prices, help text and mission briefs come from the backend catalog.
+Names, help text and mission briefs come from the backend catalog.

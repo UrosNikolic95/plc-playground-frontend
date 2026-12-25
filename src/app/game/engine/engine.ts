@@ -8,7 +8,9 @@ import { GR, INFO, P, svg, WC } from './parts';
 import type { EngineHandle, EngineHost } from './types';
 
 export function createEngine(root: HTMLElement, host: EngineHost): EngineHandle {
-const $=i=>root.querySelector('#'+i);
+// host: a view-only page has no editing controls; a stand-in outside the page takes their place.
+const VIEW=!!host.view,stand=new Map();
+const $=i=>root.querySelector('#'+i)||(VIEW?stand.get(i)||(stand.set(i,document.createElement('div')),stand.get(i)):null);
 const offs=[];const on=(t,ev,fn,o)=>{t.addEventListener(ev,fn,o);offs.push(()=>t.removeEventListener(ev,fn,o))};
 const G=5;
 
@@ -17,7 +19,7 @@ const DEFPROG='// Write boolean statements here, e.g.\n// Q0.0 = I0.0 AND NOT I0
 const CONVPROG='// Conveyor start/stop with e-stop\n// I0.0 Start (NO)  I0.1 Stop (NC)  I0.2 E-stop (NC)\n// Q0.0 contactor of the conveyor  Q0.1 green lamp\nQ0.0 = (I0.0 OR Q0.0) AND I0.1 AND I0.2\nQ0.1 = Q0.0\n';
 const EXC=[['Connection check finds no errors',s=>s.errs()===0],['No short circuits',s=>!R||!R.short]];
 const MIS=[
- {id:'m1',name:'Mission 1: Power feed',budget:340,brief:'Bring power into the cabinet: a main breaker, a 24 V supply, two circuit breakers and a closed terminal row.',checks:[
+ {id:'m1',name:'Mission 1: Power feed',brief:'Bring power into the cabinet: a main breaker, a 24 V supply, two circuit breakers and a closed terminal row.',checks:[
   ['A DIN rail on the mounting plate',s=>s.n('railL','railS')>=1],
   ['Main breaker 3P clipped onto a rail',s=>s.m('main')>=1],
   ['24 V power supply on a rail',s=>s.m('psu')>=1],
@@ -25,7 +27,7 @@ const MIS=[
   ['Six terminals, at least one PE',s=>s.m('term','pe')>=6&&s.m('pe')>=1],
   ['Terminal row closed by end stops on both sides',s=>s.closed()],
   ['Every part mounted, nothing colliding',s=>s.clean()]]},
- {id:'m2',name:'Mission 2: Small PLC panel',budget:1250,brief:'A compact controller: CPU with digital I/O, its own supply, protection and field terminals, wired through ducts.',checks:[
+ {id:'m2',name:'Mission 2: Small PLC panel',brief:'A compact controller: CPU with digital I/O, its own supply, protection and field terminals, wired through ducts.',checks:[
   ['Two DIN rails',s=>s.n('railL','railS')>=2],
   ['A horizontal wire duct just above each rail',s=>s.ducts()],
   ['Power supply and CPU on the same rail',s=>s.same('psu','cpu')],
@@ -34,7 +36,7 @@ const MIS=[
   ['Ten terminals, two of them PE',s=>s.m('term','pe')>=10&&s.m('pe')>=2],
   ['Terminal rows closed by end stops',s=>s.closed()],
   ['Every part mounted, nothing colliding',s=>s.clean()]]},
- {id:'m3',name:'Mission 3: Motor control',budget:1950,brief:'Three motors, sensors and a network link. Plan three rows: controller, switching, terminals.',checks:[
+ {id:'m3',name:'Mission 3: Motor control',brief:'Three motors, sensors and a network link. Plan three rows: controller, switching, terminals.',checks:[
   ['Three DIN rails, each with a duct just above',s=>s.n('railL','railS')>=3&&s.ducts()],
   ['CPU with four I/O modules in one row, one analog',s=>{const c=s.chain();return c.length>=4&&c.includes('ai')}],
   ['Power supply on the CPU rail',s=>s.same('psu','cpu')],
@@ -44,7 +46,7 @@ const MIS=[
   ['Sixteen terminals, three of them PE',s=>s.m('term','pe')>=16&&s.m('pe')>=3],
   ['Terminal rows closed by end stops',s=>s.closed()],
   ['Every part mounted, nothing colliding',s=>s.clean()]]},
- {id:'m4',name:'Mission 4: Conveyor start/stop',budget:2000,brief:'Everything is mounted and the program is loaded. Wire it, one wire per screw: where a point must reach several places, branch through the red (+24 V), blue (0 V), grey (phase) or green-yellow (PE) distribution block. Mains through the main breaker to the supply and the contactor, 24 V to the CPU, buttons to inputs I0.0–I0.2, contactor coil and lamp to outputs Q0.0–Q0.1, contactor to the conveyor motor. Then try it in Operate.',checks:[
+ {id:'m4',name:'Mission 4: Conveyor start/stop',brief:'Everything is mounted and the program is loaded. Wire it, one wire per screw: where a point must reach several places, branch through the red (+24 V), blue (0 V), grey (phase) or green-yellow (PE) distribution block. Mains through the main breaker to the supply and the contactor, 24 V to the CPU, buttons to inputs I0.0–I0.2, contactor coil and lamp to outputs Q0.0–Q0.1, contactor to the conveyor motor. Then try it in Operate.',checks:[
   ['24 V supply live, fed through the main breaker',s=>s.t().psu],
   ['PLC powered and in RUN',s=>s.t().cpu&&SIM.run&&!!PROG.fn],
   ['Start, Stop and E-stop wired to PLC inputs',s=>['pb','pbs','estop'].every(t=>items.some(i=>i.t===t&&(FA.get(i.id)||[]).some(a=>a[0]==='I')))],
@@ -54,7 +56,7 @@ const MIS=[
   ['Green lamp lights while the conveyor runs',s=>s.t().lamp],
   ['No short circuits',s=>!s.t().short],
   ['Every cabinet part mounted, nothing colliding',s=>s.clean()]]},
- {id:'m5',name:'Mission 5: Hardwired emergency stop',budget:2050,brief:'A PLC can hang with an output stuck on, so an emergency stop must never rely on the program alone. Feed +24 V through E-stop S3 into the spare red distribution block; from there to input I0.2 and to the coil of safety relay K2. Put K2\'s contact 11–14 between output Q0.0 and contactor coil K1 A1, so hitting the E-stop drops the conveyor even if Q0.0 stays on. Earth the conveyor, keep Start (I0.0) and Stop (I0.1) working, and light red lamp H2 from Q0.2 while the E-stop is pressed.',checks:[
+ {id:'m5',name:'Mission 5: Hardwired emergency stop',brief:'A PLC can hang with an output stuck on, so an emergency stop must never rely on the program alone. Feed +24 V through E-stop S3 into the spare red distribution block; from there to input I0.2 and to the coil of safety relay K2. Put K2\'s contact 11–14 between output Q0.0 and contactor coil K1 A1, so hitting the E-stop drops the conveyor even if Q0.0 stays on. Earth the conveyor, keep Start (I0.0) and Stop (I0.1) working, and light red lamp H2 from Q0.2 while the E-stop is pressed.',checks:[
   ['24 V supply live, PLC powered and in RUN',s=>s.t().psu&&s.t().cpu&&SIM.run&&!!PROG.fn],
   ['Pressing Start runs the conveyor, Stop halts it',s=>s.t().start&&s.t().stop],
   ['E-stop halts it, and it stays off after reset',s=>s.t().estop],
@@ -63,7 +65,7 @@ const MIS=[
   ['Red lamp lights while the E-stop is pressed',s=>s.t().alarm],
   ['No short circuits',s=>!s.t().short],
   ['Every cabinet part mounted, nothing colliding',s=>s.clean()]]},
- {id:'m6',name:'Mission 6: Debug a faulty conveyor',budget:2000,brief:'Debugging. This conveyor was commissioned in a hurry. The ticket says: it will not start, the green lamp never lights, and when it was forced on the belt ran backwards. The safety inspector also flagged it. Design: I0.0 Start (NO), I0.1 Stop (NC), I0.2 E-stop (NC); Q0.0 contactor K1, Q0.1 green lamp H1. Nothing needs adding: find the four faults in the wiring and the program and fix them. In Operate, watch the I/O list while you press buttons, select parts to see their wiring, and read the connection check.',checks:[
+ {id:'m6',name:'Mission 6: Debug a faulty conveyor',brief:'Debugging. This conveyor was commissioned in a hurry. The ticket says: it will not start, the green lamp never lights, and when it was forced on the belt ran backwards. The safety inspector also flagged it. Design: I0.0 Start (NO), I0.1 Stop (NC), I0.2 E-stop (NC); Q0.0 contactor K1, Q0.1 green lamp H1. Nothing needs adding: find the four faults in the wiring and the program and fix them. In Operate, watch the I/O list while you press buttons, select parts to see their wiring, and read the connection check.',checks:[
   ['24 V supply live, PLC powered and in RUN',s=>s.t().psu&&s.t().cpu&&SIM.run&&!!PROG.fn],
   ['Pressing Start runs the conveyor',s=>s.t().start],
   ['The belt runs forwards',s=>s.t().fwd],
@@ -73,7 +75,7 @@ const MIS=[
   ['Conveyor motor earthed (PE)',s=>s.t().pe],
   ['No short circuits',s=>!s.t().short],
   ['Every cabinet part mounted, nothing colliding',s=>s.clean()]]},
- {id:'free',name:'Free build',budget:0,brief:'No budget and no set task: build, wire and program whatever machine you like. To pass inspection it needs a PLC cabinet and at least one machine, properly wired together.',checks:[
+ {id:'free',name:'Free build',brief:'No set task: build, wire and program whatever machine you like. To pass inspection it needs a PLC cabinet and at least one machine, properly wired together.',checks:[
   ['Every cabinet part mounted, nothing colliding',s=>s.clean()],
   ['PLC cabinet: powered CPU with a digital output module',s=>s.chain().includes('dq')&&!!R&&!!R.cpu[AM.cpu]],
   ['A machine in the machine diagram: motor, conveyor, pump or valve',s=>s.n(...MACHINES)>=1],
@@ -81,10 +83,10 @@ const MIS=[
   ['No field device, contactor or relay left unwired',()=>allWired()],
   ['Connection check finds no errors',s=>s.errs()===0],
   ['No short circuits',s=>!R||!R.short]]},
- {id:'ex1',ex:1,name:'Example: Conveyor start/stop',budget:0,brief:'Finished example. In Operate, press S1 Start: K1 pulls in and the belt runs. S2 Stop or S3 E-stop halts it. The three buttons take +24 V from a terminal row bridged with a red jumper bar. Select any part to see how it is wired.',checks:EXC},
- {id:'ex2',ex:1,name:'Example: Two-tank transfer',budget:0,brief:'Finished example: two tanks joined by two valves. In Operate, turn S1 to I (auto). Y2 empties T2 from its bottom into the top of T1 until low-level switch B1 (20 %) trips; then Y1 empties T1 from its bottom into the top of T2 until high-level switch B2 (80 %) trips, and the cycle repeats. Select a valve to see or change what each end is piped to.',checks:EXC},
- {id:'ex3',ex:1,name:'Example: Reversing motor',budget:0,brief:'Finished example. S1 runs the motor forwards through K1, S2 backwards through K2, which swaps two phases. S3 stops. The program interlocks K1 and K2, and limit switches B1 and B2 stop each direction.',checks:EXC},
- {id:'ex4',ex:1,name:'Example: Pump with level control',budget:0,brief:'Finished example: pump M1 keeps header tank T2 topped up while consumers draw from it. In Operate, turn S1 to I (auto). When T2 falls below low-level switch B1 (30 %), K1 starts the pump, which sucks from the bottom of storage tank T1 and pushes into the top of T2 until high-level switch B2 (85 %) trips. If T1 drops below B3 (25 %) the pump stops so it never runs dry, and valve Y1 refills T1 until 5 s after B3 is covered again (red lamp H2). Select the pump to see or change its suction, discharge and flow.',checks:EXC}
+ {id:'ex1',ex:1,name:'Example: Conveyor start/stop',brief:'Finished example. In Operate, press S1 Start: K1 pulls in and the belt runs. S2 Stop or S3 E-stop halts it. The three buttons take +24 V from a terminal row bridged with a red jumper bar. Select any part to see how it is wired.',checks:EXC},
+ {id:'ex2',ex:1,name:'Example: Two-tank transfer',brief:'Finished example: two tanks joined by two valves. In Operate, turn S1 to I (auto). Y2 empties T2 from its bottom into the top of T1 until low-level switch B1 (20 %) trips; then Y1 empties T1 from its bottom into the top of T2 until high-level switch B2 (80 %) trips, and the cycle repeats. Select a valve to see or change what each end is piped to.',checks:EXC},
+ {id:'ex3',ex:1,name:'Example: Reversing motor',brief:'Finished example. S1 runs the motor forwards through K1, S2 backwards through K2, which swaps two phases. S3 stops. The program interlocks K1 and K2, and limit switches B1 and B2 stop each direction.',checks:EXC},
+ {id:'ex4',ex:1,name:'Example: Pump with level control',brief:'Finished example: pump M1 keeps header tank T2 topped up while consumers draw from it. In Operate, turn S1 to I (auto). When T2 falls below low-level switch B1 (30 %), K1 starts the pump, which sucks from the bottom of storage tank T1 and pushes into the top of T2 until high-level switch B2 (85 %) trips. If T1 drops below B3 (25 %) the pump stops so it never runs dry, and valve Y1 refills T1 until 5 s after B3 is covered again (red lamp H2). Select the pump to see or change its suction, discharge and flow.',checks:EXC}
 ];
 const mk=(id,t,x,y,o)=>{const z=P[t].k==='fld'?MA:PL;return{id,t,x:x+z.x,y:y+z.y,...(o?{o}:{})}};
 const START={
@@ -130,14 +132,14 @@ const START={
  for(const k of['ex1','ex2','ex3','ex4','m5','m6'])START[k].wires=wl(START[k].items,START[k].wires);
 }
 
-/* ---------- host: names, prices, help text and briefs come from the backend catalog ---------- */
-for(const p of host.catalog.parts)if(P[p.type]){P[p.type].n=p.name;P[p.type].c=p.price;INFO[p.type]=[p.what,p.how]}
-for(const m of host.catalog.missions){const x=MIS.find(z=>z.id===m.id);if(x){x.name=m.name;x.budget=m.budget;x.brief=m.brief}}
+/* ---------- host: names, help text and briefs come from the backend catalog ---------- */
+for(const p of host.catalog.parts)if(P[p.type]){P[p.type].n=p.name;INFO[p.type]=[p.what,p.how]}
+for(const m of host.catalog.missions){const x=MIS.find(z=>z.id===m.id);if(x){x.name=m.name;x.brief=m.brief}}
 let PRG=host.progress||{},passSig='',verSig='';
 
 /* ---------- state ---------- */
 let S={mid:'m1',saves:{}},items=[],wires=[],tool=null,sel=null,selW=null,drag=null,barDrag=null,armed=false,undo=[],nid=1,wid=1,scale=.6,gpos=null,lastP=null;
-let mode='build',wcol=0,wStart=null,wDrag=false,opHeld=null;
+let mode=VIEW?'op':'build',wcol=0,wStart=null,wDrag=false,opHeld=null;
 let SU=null,PN=new Map(),CK=[],V={rail:new Map(),prob:new Map()},AM={m:new Map(),cpu:null},FA=new Map(),CHT=new Map(),TAG=new Map(),R=null,PROG={fn:null,errs:[],n:0};
 let SIM={press:{},q:{},m:{},tim:{},run:true};
 const world=$('world'),ghost=$('ghost'),wg=$('wg'),rub=$('rub'),els=new Map();
@@ -372,7 +374,7 @@ function wiringCheck(){
  const WP=new Set();wires.forEach(w=>{WP.add(w.a);WP.add(w.b)});
  const net=k=>SU?PN.get(SU.find(k))||[]:[],typ=k=>{const i=byId(+k.split('.')[0]);return i?[i.t,k.split('.')[1]]:[]};
  const isSrc=k=>{const[t,n]=typ(k);return!!(SRC[t]&&SRC[t].includes(n))},isLoad=k=>{const[t,n]=typ(k);return!!(LOAD[t]&&LOAD[t].includes(n))};
- const isDQ=k=>{const[t,n]=typ(k);return t==='dq'&&/^c/.test(n)},isDI=k=>{const[t,n]=typ(k);return t==='di'&&/^c/.test(n)};
+ const isRelay=k=>isSrc(k)&&['rel','cont'].includes(typ(k)[0]),isDQ=k=>{const[t,n]=typ(k);return t==='dq'&&/^c/.test(n)},isDI=k=>{const[t,n]=typ(k);return t==='di'&&/^c/.test(n)};
  const out=[];
  for(const i of items){
   const P_=P[i.t],e=[],w=[],ok=[],id=i.id,k=n=>id+'.'+n,wd=n=>WP.has(k(n)),pot=n=>(R&&R.lab(k(n)))||new Set();
@@ -383,7 +385,7 @@ function wiringCheck(){
   if(P_.wc){const n=P_.ports.filter(p=>wd(p[0])).length;if(n)out.push({id,l:n===1?1:0,m:n===1?['Only one wire: the block distributes nothing yet.']:[]});continue}
   if(i.t==='term'){const g=items.filter(j=>kind(j.t)==='jmp'&&jTerms(j).includes(i)).flatMap(jTerms);if(g.length>1){const n=wires.filter(x=>g.some(t=>x.a.startsWith(t.id+'.')||x.b.startsWith(t.id+'.'))).length;if(n)out.push({id,l:n===1?1:0,m:n===1?['Bridged by a jumper bar, but the group has only one wire: it shares nothing.']:[]});continue}}
   if(['term','pe','fuse'].includes(i.t)){const a=wd(P_.ports[0][0]),b=wd(P_.ports[1][0]);if(a!==b)out.push({id,l:1,m:['Only one side is wired; the terminal passes nothing on.']});else if(a)out.push({id,l:0,m:[]});continue}
-  if(!any&&i.t!=='ai'){out.push({id,l:['di','dq'].includes(i.t)&&!AM.m.has(id)?2:1,m:[['di','dq'].includes(i.t)&&!AM.m.has(id)?'Not plugged in right of the CPU, so it has no address.':'Not wired yet.']});continue}
+  if(!any&&i.t!=='ai'){out.push({id,open:true,l:['di','dq'].includes(i.t)&&!AM.m.has(id)?2:1,m:[['di','dq'].includes(i.t)&&!AM.m.has(id)?'Not plugged in right of the CPU, so it has no address.':'Not wired yet.']});continue}
   const coil=(a,b,what)=>{const ra=pot(a).has('M0'),rb=pot(b).has('M0');
    if(!wd(a)&&!wd(b))return w.push(`${what} ${a}/${b} not wired.`);
    if(!ra&&!rb)e.push(`${what} return not on 0 V: connect ${b} to the power supply −.`);
@@ -406,7 +408,7 @@ function wiringCheck(){
    case'di':case'dq':{if(!AM.m.has(id)){e.push('Not plugged in right of the CPU, so it has no address.');break}
     const a=AM.m.get(id);for(let c=0;c<8;c++){if(!wd('c'+c))continue;const n=net(k('c'+c)),ad=a.k+a.b+'.'+c;
      if(i.t==='di'){if(!n.some(isSrc))w.push(`${ad}: no switch, button or sensor output on this channel.`)}
-     else{const L=n.filter(isLoad);if(!L.length)w.push(`${ad}: drives no coil, lamp or valve.`);
+     else{const L=n.filter(isLoad);if(!L.length&&!n.some(isRelay))w.push(`${ad}: drives no coil, lamp or valve.`);
       for(const x of L){const[t,nm]=typ(x),o=LOAD[t].find(q=>q!==nm),lb=R&&R.lab(x.split('.')[0]+'.'+o);if(!lb||!lb.has('M0'))w.push(`${ad}: ${TAG.get(+x.split('.')[0])||P[t].n} ${o} is not on 0 V.`)}}}
     break}
    case'cont':coil('A1','A2','Coil');{const fed=['1','3','5'].filter(wd);if(!fed.length)w.push('Main contacts 1, 3, 5 are not fed.');else{const s=['1','3','5'].map(n=>ph(n)[0]);if(s.some(x=>!x)||new Set(s).size<3)e.push('Contacts 1, 3, 5 need three different phases.')}
@@ -440,10 +442,10 @@ function drawChecks(){
 let infsig='';
 function drawInfo(){
  const i=byId(sel),t=i?i.t:tool;let h;
- if(!t)h='<h2>Selected part</h2><p class="m">Select a part on the plate or in the machine diagram, or pick one in the toolbar, to see what it does and how to wire it.</p>';
+ if(!t)h=`<h2>Selected part</h2><p class="m">Select a part on the plate or in the machine diagram${VIEW?'':', or pick one in the toolbar,'} to see what it does and how ${VIEW?'it is wired':'to wire it'}.</p>`;
  else{
   const d=P[t],[what,how]=INFO[t]||['',''];
-  h=`<h2>${i?'Selected part':'Placing'}</h2><strong>${i&&TAG.get(i.id)?TAG.get(i.id)+' ':''}${d.n}</strong><span class="m">€${d.c}${i&&FA.get(i.id)?' · '+FA.get(i.id).join(' '):''}${i&&AM.m.get(i.id)?' · address '+AM.m.get(i.id).k+AM.m.get(i.id).b+'.0–.7':''}</span><h3>What it is for</h3><p>${what}</p><h3>How to connect it</h3><p>${how}</p>`;
+  h=`<h2>${i?'Selected part':'Placing'}</h2><strong>${i&&TAG.get(i.id)?TAG.get(i.id)+' ':''}${d.n}</strong>${i&&FA.get(i.id)?`<span class="m">${FA.get(i.id).join(' ')}</span>`:''}${i&&AM.m.get(i.id)?`<span class="m">address ${AM.m.get(i.id).k+AM.m.get(i.id).b}.0–.7</span>`:''}<h3>What it is for</h3><p>${what}</p><h3>How to connect it</h3><p>${how}</p>`;
   if(i&&d.ports.length){
    h+='<h3>Terminals now</h3><div class="pins">'+d.ports.map(p=>{const k=i.id+'.'+p[0],o=wires.filter(w=>w.a===k||w.b===k).map(w=>pname(w.a===k?w.b:w.a));const lb=R&&R.lab(k),c=labCol(lb);
     return`<div><span class="dot" style="background:${c==='#ffffff'?'#555':c}"></span><span>${p[3]}</span><span class="${o.length?'':'u'}">${o.length?o.join('; '):'not wired'}</span></div>`}).join('')+'</div>';
@@ -458,6 +460,7 @@ function drawInfo(){
 
 let propSig='';
 function drawProps(){
+ if(VIEW)return; // host: settings are for building
  const i=byId(sel),key=i&&i.o&&['tank','valve','lvl','pump'].includes(i.t)?i.id+'|'+i.t+'|'+items.filter(x=>x.t==='tank').map(x=>x.id).join():'',el=$('props');
  if(key!==propSig){propSig=key;let h='';
   if(key&&i.t==='tank')h='<h3>Settings</h3><label class="pl" for="pr-lv">Level <output id="pr-lvo"></output></label><input type="range" id="pr-lv" min="0" max="100" step="1"><label class="pl" for="pr-out">Constant outflow to consumers <output id="pr-outo"></output></label><input type="range" id="pr-out" min="0" max="10" step="0.5"><p class="m" id="pr-links"></p>';
@@ -525,7 +528,7 @@ function paint(){
   morph(el.querySelector('svg'),svg(i.t,i.w,i.h,0,'none',v)); // host: patch in place, no flicker
   if(i.t==='motor'||i.t==='conv'||i.t==='pump'){el.classList.toggle('run',!!v);el.classList.toggle('rev',v<0)}}
  // host: held for 400 ms after a short clears, so one that comes and goes between ticks does not blink.
- const al=$('alarm');if(R.short){shortT=Date.now();al.textContent='Short circuit: '+R.shortWhat+'. Fix the highlighted wires.'}al.style.display=R.short||Date.now()-shortT<400?'block':'none';
+ const al=$('alarm');if(R.short){shortT=Date.now();al.textContent='Short circuit: '+R.shortWhat+(VIEW?'.':'. Fix the highlighted wires.')}al.style.display=R.short||Date.now()-shortT<400?'block':'none';
  const cpu=AM.cpu&&byId(AM.cpu),on=cpu&&R.cpu[cpu.id];
  const ps=!items.some(i=>i.t==='cpu')?'No CPU in the cabinet':!cpu?'CPU not on a DIN rail':!on?'<span class="dot r"></span>CPU has no 24 V (wire L+ and M)':!PROG.fn?'<span class="dot a"></span>No valid program loaded':SIM.run?`<span class="dot g"></span><b>RUN</b> · ${PROG.n} statement${PROG.n===1?'':'s'}`:'<span class="dot a"></span><b>STOP</b>';
  $('runbtn').textContent=SIM.run?'Switch to STOP':'Switch to RUN';
@@ -536,24 +539,27 @@ function paint(){
  drawWires();drawChecks();drawInfo();
 }
 
+// host: stars grade workmanship by the connection check: 3 nothing to improve, 2 only warnings, 1 errors or parts left unwired.
+function grade(){
+ const n=(c,w)=>c+' '+w+(c===1?'':'s'),err=CK.filter(c=>c.l===2).length,open=CK.filter(c=>c.open&&c.l<2).length,warn=CK.filter(c=>c.l===1&&!c.open).length;
+ if(err||open)return{st:1,why:`The connection check finds ${[err&&n(err,'error'),open&&n(open,'unwired part')].filter(Boolean).join(' and ')}. Put that right for more stars.`};
+ return warn?{st:2,why:`Working, but the connection check has ${n(warn,'warning')}. Clear ${warn===1?'it':'them'} for three stars.`}:{st:3,why:'Clean work: the connection check finds nothing to improve.'};
+}
 function panel(){
- if(drag)return;
+ if(drag||VIEW)return;
  const M=mis(),s=ctx(),res=M.checks.map(([l,f])=>[l,!!f(s)]),done=res.filter(r=>r[1]).length;
- const cost=items.reduce((a,i)=>a+P[i.t].c,0)+wires.length,b=M.budget;
- $('cost').textContent='€'+cost.toLocaleString('en');
- $('budget').textContent=b?`of €${b.toLocaleString('en')} budget`:'spent, no budget';
- const bar=$('costbar');bar.style.width=(b?Math.min(100,cost/b*100):0)+'%';bar.classList.toggle('over',!!b&&cost>b);
+ const{st,why}=grade();
  $('checks').innerHTML=res.map(([l,ok])=>`<li class="${ok?'ok':''}"><i>${ok?'✓':''}</i><span>${l}</span></li>`).join('');
- const v=$('verdict'),win=done===res.length;reportPass(M,win,cost);
+ const v=$('verdict'),win=done===res.length;reportPass(M,win,st);
  v.classList.toggle('win',win);
  if(win){
-  const st=!b||cost<=b?3:cost<=b*1.2?2:1,nx=MIS[MIS.indexOf(M)+1];
-  v.innerHTML=`<strong>Passes inspection</strong><span class="st">${'★'.repeat(st)}${'☆'.repeat(3-st)}</span><br>${b?(cost<=b?`Under budget by €${b-cost}.`:`Over budget by €${cost-b}. Trim parts for three stars.`):'Cabinet complete.'}`+(nx&&nx.id!=='free'&&!nx.ex?`<br><button class="btn" type="button" data-next="${nx.id}">Next: ${nx.name.replace(/^Mission \d+: /,'')}</button>`:'');
+  const nx=MIS[MIS.indexOf(M)+1];
+  v.innerHTML=`<strong>Passes inspection</strong><span class="st">${'★'.repeat(st)}${'☆'.repeat(3-st)}</span><br>${why}`+(nx&&nx.id!=='free'&&!nx.ex?`<br><button class="btn" type="button" data-next="${nx.id}">Next: ${nx.name.replace(/^Mission \d+: /,'')}</button>`:'');
  }else v.innerHTML=`<strong>${done} of ${res.length} checks</strong>Finish the list to pass inspection.`;
  const cnt={};items.forEach(i=>cnt[i.t]=(cnt[i.t]||0)+1);
- const rows=Object.keys(P).filter(t=>cnt[t]).map(t=>`<div><span>${cnt[t]}×</span><span>${P[t].n}</span><span>€${cnt[t]*P[t].c}</span></div>`);
- if(wires.length)rows.push(`<div><span>${wires.length}×</span><span>Wire</span><span>€${wires.length}</span></div>`);
- $('bom').innerHTML=rows.length?rows.join('')+`<div class="tot"><span></span><span>Total</span><span>€${cost}</span></div>`:'<p>Nothing placed yet.</p>';
+ const rows=Object.keys(P).filter(t=>cnt[t]).map(t=>`<div><span>${cnt[t]}×</span><span>${P[t].n}</span></div>`);
+ if(wires.length)rows.push(`<div><span>${wires.length}×</span><span>Wire</span></div>`);
+ $('bom').innerHTML=rows.length?rows.join(''):'<p>Nothing placed yet.</p>';
 }
 function status(t){
  const s=$('status'),i=byId(sel);
@@ -561,11 +567,11 @@ function status(t){
  else if(mode==='wire')s.innerHTML=wStart?`Wiring from <b>${pname(wStart)}</b>. Click another screw to connect; Esc cancels.`:selW?'Wire selected. Delete removes it.':'Click a screw terminal, then another, to run a wire. Click a wire to select it.';
  else if(mode==='op')s.innerHTML='Hold push buttons, click switches, the e-stop and sensors in the machine diagram to operate them.';
  else if(tool)s.innerHTML=`Placing <b>${P[tool].n}</b>. Click ${kind(tool)==='fld'?'the machine diagram':'the mounting plate'} to drop one; Esc to stop.`;
- else if(i){const pr=V.prob.get(i.id);s.innerHTML=`<b>${(TAG.get(i.id)||'')+' '+P[i.t].n}</b> · €${P[i.t].c} · `+(pr?`<span class="e">${pr.join(', ')}</span>`:kind(i.t)==='dev'?'clipped on a DIN rail':kind(i.t)==='fld'?'in the machine diagram':'fixed to the plate')}
+ else if(i){const pr=V.prob.get(i.id);s.innerHTML=`<b>${(TAG.get(i.id)||'')+' '+P[i.t].n}</b> · `+(pr?`<span class="e">${pr.join(', ')}</span>`:kind(i.t)==='dev'?'clipped on a DIN rail':kind(i.t)==='fld'?'in the machine diagram':'fixed to the plate')}
  else s.textContent='Pick a part in the toolbar to place it, or drag a placed part to move it.';
 }
 
-function save(){S.saves[S.mid]={items:items.map(({id,t,x,y,o})=>({id,t,x,y,o})),wires:wires.map(w=>({...w})),prog:$('prog').value,run:SIM.run};host.save(S.mid,S.saves[S.mid])}
+function save(){if(VIEW)return;S.saves[S.mid]={items:items.map(({id,t,x,y,o})=>({id,t,x,y,o})),wires:wires.map(w=>({...w})),prog:$('prog').value,run:SIM.run};host.save(S.mid,S.saves[S.mid])}
 function push(){undo.push(JSON.stringify({items,wires}));if(undo.length>80)undo.shift()}
 // Puts the tool down without sync(), whose save() would write the build being replaced over the new one.
 function dropTool(){tool=null;for(const b of root.querySelectorAll('.tool'))b.setAttribute('aria-pressed','false');world.classList.remove('placing');showGhost(null,{})}
@@ -660,15 +666,16 @@ on(window,'pointercancel',()=>{barDrag=null;armed=false;wDrag=false;if(opHeld){S
 world.addEventListener('contextmenu',e=>{e.preventDefault();if(tool)setTool(null);else if(wStart){wStart=null;rub.style.display='none';drawWires(true);status()}else{sel=null;selW=null;sync()}});
 
 const bar=$('bar');
-bar.innerHTML=GR.map((g,gi)=>`<div class="grp"><h3>${g}</h3>`+Object.entries(P).filter(([,d])=>d.g===gi).map(([t,d])=>`<button class="tool" type="button" id="tool-${t}" data-t="${t}" aria-pressed="false"><span class="ico${d.k==='fld'?' f':''}">${svg(t,d.iw||d.w,d.ih||d.h,4,'xMidYMid meet')}</span><span><b>${d.n}</b><small>€${d.c}</small></span></button>`).join('')+'</div>').join('');
+if(!VIEW)bar.innerHTML=GR.map((g,gi)=>`<div class="grp"><h3>${g}</h3>`+Object.entries(P).filter(([,d])=>d.g===gi).map(([t,d])=>`<button class="tool" type="button" id="tool-${t}" data-t="${t}" aria-pressed="false"><span class="ico${d.k==='fld'?' f':''}">${svg(t,d.iw||d.w,d.ih||d.h,4,'xMidYMid meet')}</span><span><b>${d.n}</b></span></button>`).join('')+'</div>').join('');
 bar.addEventListener('pointerdown',e=>{const b=e.target.closest('.tool');if(b&&e.button===0)barDrag=b.dataset.t});
 bar.addEventListener('click',e=>{const b=e.target.closest('.tool');if(b)setTool(tool===b.dataset.t?null:b.dataset.t)});
 $('wcols').innerHTML=WC.map(([n,c],i)=>`<button type="button" class="sw" id="wc-${i}" data-c="${i}" aria-pressed="${i===0}"><i style="background:${i===0?'conic-gradient(#d8262b 0 25%,#1f5fd1 0 50%,#5a3420 0 75%,#17a046 0)':i===5?'repeating-linear-gradient(45deg,#17a046 0 4px,#ffd200 0 8px)':c}"></i>${n}</button>`).join('');
 $('wcols').addEventListener('click',e=>{const b=e.target.closest('.sw');if(!b)return;wcol=+b.dataset.c;root.querySelectorAll('.sw').forEach(x=>x.setAttribute('aria-pressed',x===b));
  if(selW){const w=wires.find(w=>w.id===selW);if(w&&wcol){push();w.c=wcol;sync()}}});
-root.querySelector('.seg').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setMode(b.dataset.m)});
+root.querySelector('.seg')?.addEventListener('click',e=>{const b=e.target.closest('button');if(b)setMode(b.dataset.m)});
 
 on(window,'keydown',e=>{
+ if(VIEW)return; // host: every shortcut edits
  if(e.target.matches('input,select,textarea'))return;
  if(e.key==='Escape'){if(wStart){wStart=null;rub.style.display='none';drawWires(true);status();return}setTool(null);sel=null;selW=null;sync()}
  else if((e.key==='Delete'||e.key==='Backspace')&&(sel||selW)){e.preventDefault();del()}
@@ -703,10 +710,10 @@ let tk=0;const timer=setInterval(()=>{if(!items.length)return;R=step(SIM,100);fl
 
 
 /* ---------- host: catalog, progress and lifecycle ---------- */
-function reportPass(M,win,cost){const vs=M.id+'|'+win;if(vs!==verSig){verSig=vs;host.verdict?.(M.id,win)}const sg=win&&!M.ex&&!drag?M.id+'|'+cost:'';if(sg&&sg!==passSig)host.passed(M.id);passSig=sg}
+function reportPass(M,win,stars){const vs=M.id+'|'+win;if(vs!==verSig){verSig=vs;host.verdict?.(M.id,win)}const sg=win&&!M.ex&&!drag?M.id+'|'+stars:'';if(sg&&sg!==passSig)host.passed(M.id,stars);passSig=sg}
 function drawMissionOptions(){const sl=$('mission'),cur=sl.value;sl.innerHTML=MIS.map(m=>`<option value="${m.id}">${m.name}${PRG[m.id]?' · '+'★'.repeat(PRG[m.id].stars)+'☆'.repeat(3-PRG[m.id].stars):''}</option>`).join('');if(cur)sl.value=cur}
 drawMissionOptions();
-{const sv=host.initial.saves||{};S={mid:MIS.some(m=>m.id===host.initial.mid)?host.initial.mid:'m1',saves:{...sv}};load(S.mid)}
+{const sv=host.initial.saves||{};S={mid:MIS.some(m=>m.id===host.initial.mid)?host.initial.mid:'m1',saves:{...sv}};load(S.mid);if(VIEW)setMode('op')}
 return{
  destroy(){clearInterval(timer);cancelAnimationFrame(raf);ro.disconnect();offs.forEach(f=>f())},
  snapshot(){save();return{mid:S.mid,data:S.saves[S.mid]}},

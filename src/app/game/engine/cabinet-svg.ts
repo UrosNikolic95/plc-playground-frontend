@@ -2,7 +2,7 @@ import type { SaveData } from '../../core/api.types';
 import { PL, pipePaths, Placed, vnorm, WH, wirePath, WW } from './layout';
 import { P, WC } from './parts';
 
-/** The gradients the part drawings refer to, as in game.component.html. */
+/** The gradients the part drawings refer to, as in part-defs.component.ts. */
 const DEFS = `<defs>
 <linearGradient id="gR" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e3e7e9"/><stop offset=".55" stop-color="#a9b0b4"/><stop offset="1" stop-color="#cfd4d7"/></linearGradient>
 <linearGradient id="gA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#dfe3e5"/><stop offset="1" stop-color="#a7aeb3"/></linearGradient>

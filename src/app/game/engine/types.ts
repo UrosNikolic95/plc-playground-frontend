@@ -2,6 +2,11 @@ import type { CatalogMission, CatalogPart, MissionProgress, SaveData } from '../
 
 /** What the game engine needs from the Angular side. */
 export interface EngineHost {
+  /**
+   * Operating only: the page has no editing controls, nothing can be placed,
+   * moved, wired or set, and `save` is never called.
+   */
+  view?: boolean;
   catalog: { parts: CatalogPart[]; missions: CatalogMission[] };
   /** Saved state to start from: the open mission and every mission's save. */
   initial: { mid: string; saves: Record<string, SaveData> };
@@ -13,8 +18,8 @@ export interface EngineHost {
   reset(missionId: string): void;
   /** The player opened another mission or example. */
   missionChanged(missionId: string): void;
-  /** The current build passed inspection (cost changed or it newly passed). */
-  passed(missionId: string): void;
+  /** The current build passed inspection, newly or with another number of stars (1–3, for workmanship). */
+  passed(missionId: string, stars: number): void;
   /** Whether the open build passes every check; called when that changes or another build opens. */
   verdict?(missionId: string, passes: boolean): void;
 }

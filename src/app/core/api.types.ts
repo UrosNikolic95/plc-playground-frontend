@@ -3,7 +3,6 @@ export interface CatalogPart {
   name: string;
   groupIndex: number;
   groupName: string;
-  price: number;
   what: string;
   how: string;
   sortOrder: number;
@@ -12,7 +11,6 @@ export interface CatalogPart {
 export interface CatalogMission {
   id: string;
   name: string;
-  budget: number;
   brief: string;
   isExample: boolean;
   sortOrder: number;
@@ -48,16 +46,15 @@ export interface SaveData {
 
 export interface MissionProgress {
   missionId: string;
+  /** 1–3, for workmanship. */
   stars: number;
-  cost: number;
 }
 
 export interface PassResult {
   missionId: string;
   stars: number;
-  cost: number;
   improved: boolean;
-  best: { stars: number; cost: number };
+  best: { stars: number };
 }
 
 export interface PublicUser {
@@ -122,7 +119,6 @@ export interface SolvedMission {
   id: string;
   name: string;
   stars: number;
-  cost: number;
 }
 
 /** A workspace a player shows on their skills page. */

@@ -34,7 +34,7 @@ export class GameApiService {
   }
 
   putSave(key: string, data: SaveData) {
-    return firstValueFrom(this.http.put<{ cost: number }>(this.saveUrl(key), data));
+    return firstValueFrom(this.http.put<unknown>(this.saveUrl(key), data));
   }
 
   deleteSave(key: string) {
@@ -45,8 +45,8 @@ export class GameApiService {
     return firstValueFrom(this.http.get<MissionProgress[]>('/api/progress'));
   }
 
-  recordPass(missionId: string) {
-    return firstValueFrom(this.http.post<PassResult>(`/api/progress/${missionId}/pass`, {}));
+  recordPass(missionId: string, stars: number) {
+    return firstValueFrom(this.http.post<PassResult>(`/api/progress/${missionId}/pass`, { stars }));
   }
 
   workspaces() {

@@ -1,10 +1,12 @@
-import { Component, computed, input } from '@angular/core';
-import { SkillPage } from '../core/api.types';
+import { Component, computed, input, signal } from '@angular/core';
+import { ShownWorkspace, SkillPage } from '../core/api.types';
 import { cabinetImage } from '../game/engine/cabinet-svg';
+import { WorkspaceWindowComponent } from './workspace-window.component';
 
 /** A player's skills page as visitors see it. */
 @Component({
   selector: 'app-skill-sheet',
+  imports: [WorkspaceWindowComponent],
   template: `
     <section class="sheet">
       <h1>{{ name() }}</h1>
@@ -30,7 +32,6 @@ import { cabinetImage } from '../game/engine/cabinet-svg';
             <tr>
               <th scope="col">Mission</th>
               <th scope="col">Stars</th>
-              <th scope="col">Cost</th>
             </tr>
           </thead>
           <tbody>
@@ -42,7 +43,6 @@ import { cabinetImage } from '../game/engine/cabinet-svg';
                     stars(m.stars)
                   }}</span>
                 </td>
-                <td>€{{ m.cost }}</td>
               </tr>
             }
           </tbody>
@@ -56,7 +56,15 @@ import { cabinetImage } from '../game/engine/cabinet-svg';
         <div class="sk-builds">
           @for (b of builds(); track b.id) {
             <article>
-              <img [src]="b.image" [alt]="'Cabinet and machine diagram of ' + b.name" />
+              <button
+                type="button"
+                class="sk-open"
+                [attr.aria-label]="'Open ' + b.name + ' and operate it'"
+                (click)="open.set(b)"
+              >
+                <img [src]="b.image" alt="" />
+                <span class="btn pri">Open and operate</span>
+              </button>
               <div class="txt">
                 <h3>{{ b.name }}</h3>
                 @if (b.passesChecks) {
@@ -77,6 +85,9 @@ import { cabinetImage } from '../game/engine/cabinet-svg';
         </div>
       }
     </section>
+    @if (open(); as w) {
+      <app-workspace-window [workspace]="w" (closed)="open.set(null)" />
+    }
   `,
 })
 export class SkillSheetComponent {
@@ -88,6 +99,9 @@ export class SkillSheetComponent {
   protected readonly builds = computed(() =>
     this.page().workspaces.map((w) => ({ ...w, image: cabinetImage(w.data) })),
   );
+
+  /** The workspace open in the operating window. */
+  protected readonly open = signal<ShownWorkspace | null>(null);
 
   protected stars(n: number) {
     return '★'.repeat(n) + '☆'.repeat(3 - n);

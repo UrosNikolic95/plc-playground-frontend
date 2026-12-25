@@ -13,6 +13,8 @@ import type { EngineHandle } from './types';
 
 let root: HTMLElement;
 let engine: EngineHandle;
+/** Stars of each reported pass, in order. */
+let passes: number[];
 
 /** Renders the game page (as a guest whose catalog never arrives) and runs an engine on its markup. */
 function open(mid: string) {
@@ -22,6 +24,7 @@ function open(mid: string) {
   const f = TestBed.createComponent(GameComponent);
   f.detectChanges();
   root = f.nativeElement as HTMLElement;
+  passes = [];
   engine = createEngine(root, {
     catalog: { parts: [], missions: [] },
     initial: { mid, saves: {} },
@@ -29,7 +32,7 @@ function open(mid: string) {
     save: () => undefined,
     reset: () => undefined,
     missionChanged: () => undefined,
-    passed: () => undefined,
+    passed: (_, stars) => passes.push(stars),
   });
   return engine.snapshot().data;
 }
@@ -83,6 +86,7 @@ describe('Mission 5: hardwired emergency stop', () => {
     const start = open('m5');
     engine.setSave('m5', { ...withWires(start, safety), prog: start.prog + 'Q0.2 = NOT I0.2\n' });
     expect(failing()).toEqual([]);
+    expect(passes).toEqual([3]);
   });
 
   it('fails the hardware check when the E-stop only goes to the PLC', () => {
@@ -117,6 +121,7 @@ describe('Mission 6: debug a faulty conveyor', () => {
     );
     engine.setSave('m6', { ...fixed, prog: start.prog.replace('Q0.1 = Q0.2', 'Q0.1 = Q0.0') });
     expect(failing()).toEqual([]);
+    expect(passes).toEqual([3]);
   });
 
   it('still fails with any one fault left in', () => {
@@ -125,6 +130,65 @@ describe('Mission 6: debug a faulty conveyor', () => {
     const partly = withWires(start, [['14.12', '7.c1'], ['23.c', '17.PE']], [['14.12', '7.c3']]);
     engine.setSave('m6', { ...partly, prog: start.prog.replace('Q0.1 = Q0.2', 'Q0.1 = Q0.0') });
     expect(failing()).toEqual(['The belt runs forwards']);
+  });
+});
+
+describe('Stars for workmanship', () => {
+  // Mission 1, mounted: 3 main breaker, 4 feed, 5 supply, 6 and 7 circuit breakers, terminals 10-15, lamp 20.
+  const mounted = (start: SaveData): SaveData => {
+    const [rail] = start.items.filter((i) => i.t === 'railL');
+    const at = (id: number, t: string, x: number, h: number) => ({ id, t, x: rail.x + x, y: rail.y + 13 - h / 2 });
+    return {
+      ...start,
+      items: [
+        ...start.items.filter((i) => i.t !== 'main'),
+        at(3, 'main', 70, 118), at(4, 'feed', 5, 84), at(5, 'psu', 210, 150),
+        at(6, 'mcb', 150, 118), at(7, 'mcb', 180, 118),
+        at(8, 'stop', 310, 52), at(9, 'stop', 380, 52),
+        ...[10, 11, 12, 13, 14].map((id, n) => at(id, 'term', 320 + n * 10, 84)), at(15, 'pe', 370, 84),
+      ],
+    };
+  };
+  const wired: [string, string][] = [
+    ['4.L1', '3.1'], ['4.L2', '3.3'], ['4.L3', '3.5'],
+    ['3.2', '6.1'], ['6.2', '5.L'], ['3.4', '7.1'], ['7.2', '10.t'], ['10.b', '21.1'],
+    ['4.N', '5.N'], ['4.PE', '15.t'], ['15.b', '5.PE'],
+    ['5.p1', '12.t'], ['12.b', '20.X1'], ['5.m1', '13.t'], ['13.b', '20.X2'],
+  ];
+
+  it('gives one star for a cabinet that is mounted but not wired', () => {
+    const start = open('m1');
+    engine.setSave('m1', mounted(start));
+    expect(failing()).toEqual([]);
+    expect(passes).toEqual([1]);
+    expect(root.querySelector('#verdict')!.textContent).toContain('unwired part');
+  });
+
+  it('gives two stars with a warning left and three when the wiring is clean', () => {
+    const start = open('m1');
+    const build = mounted(start);
+    build.items.push({ id: 20, t: 'lampG', x: 100, y: 150 });
+    // The second breaker's output goes to a terminal whose other side is open.
+    const wires = wired.filter(([, b]) => b !== '21.1');
+    engine.setSave('m1', withWires(build, wires));
+    expect(passes).toEqual([2]);
+    // A distribution block takes it further.
+    build.items.push({ id: 21, t: 'mcb', x: build.items[1].x + 420, y: build.items.find((i) => i.t === 'mcb')!.y });
+    build.items.push({ id: 22, t: 'distG', x: build.items[1].x + 450, y: build.items.find((i) => i.t === 'feed')!.y });
+    build.items.push({ id: 23, t: 'fuse', x: build.items[1].x + 490, y: build.items[1].y + 13 - 48 });
+    engine.setSave('m1', withWires(build, [...wired, ['21.2', '22.a'], ['22.b', '23.t'], ['23.b', '22.c']]));
+    expect(failing()).toEqual([]);
+    expect(passes).toEqual([2, 3]);
+  });
+
+  it.each(['ex1', 'ex2', 'ex3', 'ex4'])('finds nothing to improve in %s', (ex) => {
+    open(ex);
+    expect(root.querySelector('#verdict .st')!.textContent).toBe('★★★');
+  });
+
+  it('shows no prices or budgets', () => {
+    open('ex1');
+    expect(root.textContent).not.toMatch(/€|budget|price/i);
   });
 });
 

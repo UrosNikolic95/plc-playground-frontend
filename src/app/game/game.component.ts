@@ -7,6 +7,7 @@ import { GameApiService, workspaceKey } from '../core/game-api.service';
 import { SaveQueue, SaveState } from '../core/save-queue';
 import { createEngine } from './engine/engine';
 import { EngineHandle } from './engine/types';
+import { PartDefsComponent } from './part-defs.component';
 
 const LABELS: Record<SaveState | 'loading', string> = {
   loading: 'Loading…',
@@ -36,7 +37,7 @@ function storedWorkspace() {
  */
 @Component({
   selector: 'app-game',
-  imports: [RouterLink],
+  imports: [RouterLink, PartDefsComponent],
   templateUrl: './game.component.html',
   // The ported markup relies on the spaces between inline elements.
   preserveWhitespaces: true,
@@ -84,8 +85,8 @@ export class GameComponent implements AfterViewInit, OnDestroy {
           this.mid.set(mid);
           if (this.member) void this.api.setCurrentMission(mid).catch(() => undefined);
         },
-        passed: (mid) => {
-          if (this.member && mid !== FREE) queueMicrotask(() => void this.recordPass(mid));
+        passed: (mid, stars) => {
+          if (this.member && mid !== FREE) queueMicrotask(() => void this.recordPass(mid, stars));
         },
         verdict: (mid, passes) => {
           const id = this.wsId();
@@ -253,11 +254,11 @@ export class GameComponent implements AfterViewInit, OnDestroy {
     this.queue.reset(key);
   }
 
-  /** Saves first so the backend scores exactly the build that passed. */
-  private async recordPass(mid: string) {
+  /** Saves first: the backend records a pass only for a build it holds. */
+  private async recordPass(mid: string, stars: number) {
     try {
       await this.queue.flush();
-      const r = await this.api.recordPass(mid);
+      const r = await this.api.recordPass(mid, stars);
       this.progress = { ...this.progress, [mid]: { missionId: mid, ...r.best } };
       this.engine?.setProgress(this.progress);
     } catch {
