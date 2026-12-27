@@ -306,6 +306,13 @@ html:has(.vw[open]){overflow:hidden}
 .vw-side{display:grid;gap:14px}
 @media(max-width:900px){.vw-body{grid-template-columns:minmax(0,1fr)}}
 
+/* The wiring diagram */
+.dg{width:calc(100vw - 24px)}
+.dg-act{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+.dg-body{flex:1;min-height:0;overflow:auto;scrollbar-gutter:stable;overscroll-behavior:contain;padding:12px}
+.dg-body:focus-visible{outline:3px solid var(--acc);outline-offset:-3px}
+.dg-body img{display:block;max-width:none;height:auto;margin:0 auto}
+
 /* Debugging missions */
 app-workbench{display:contents}
 .play>header{width:100%}

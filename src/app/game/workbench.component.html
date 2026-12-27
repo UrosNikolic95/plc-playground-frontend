@@ -23,6 +23,7 @@
     @if (kind() === 'game') {
      <button class="btn" id="clear" type="button">Clear all</button>
     }
+    <button class="btn" type="button" title="Show the wiring as a technical diagram" (click)="openDiagram()">Diagram</button>
    </div>
    <div id="wcols" role="group" aria-label="Wire colour"></div>
    <div id="status" aria-live="polite"></div>
@@ -82,4 +83,7 @@ Q0.2 = TOF(I0.5, 500ms) // off-delay</pre>
   <div class="card"><h2>Bill of materials</h2><div id="bom"></div></div>
  </aside>
 </main>
+@if (diagram(); as d) {
+ <app-diagram-window [data]="d" (closed)="diagram.set(null)" />
+}
 

@@ -33,7 +33,7 @@ import { WorkbenchComponent } from '../game/workbench.component';
       }
       <div class="user"><a class="btn" routerLink="/missions/new">Choose another machine</a></div>
     </header>
-    <app-workbench kind="make">
+    <app-workbench kind="make" [build]="build">
       <form class="dm-form" (submit)="publish($event)">
         <label for="dm-title">Mission title</label>
         <input id="dm-title" maxlength="80" [value]="title()" (input)="title.set(val($event))" />
@@ -78,6 +78,7 @@ export class MakeMissionComponent implements AfterViewInit, OnDestroy {
   );
 
   private engine: EngineHandle | null = null;
+  protected readonly build = () => this.engine?.snapshot().data;
   private destroyed = false;
 
   async ngAfterViewInit() {

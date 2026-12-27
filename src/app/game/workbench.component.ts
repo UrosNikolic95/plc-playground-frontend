@@ -1,4 +1,6 @@
-import { Component, input } from '@angular/core';
+import { Component, input, signal } from '@angular/core';
+import { SaveData } from '../core/api.types';
+import { DiagramWindowComponent } from './diagram-window.component';
 import { PartDefsComponent } from './part-defs.component';
 
 /**
@@ -8,7 +10,7 @@ import { PartDefsComponent } from './part-defs.component';
  */
 @Component({
   selector: 'app-workbench',
-  imports: [PartDefsComponent],
+  imports: [PartDefsComponent, DiagramWindowComponent],
   templateUrl: './workbench.component.html',
   // The ported markup relies on the spaces between inline elements.
   preserveWhitespaces: true,
@@ -17,4 +19,13 @@ import { PartDefsComponent } from './part-defs.component';
 export class WorkbenchComponent {
   /** The game itself, repairing a debugging mission, or making one. */
   readonly kind = input<'game' | 'repair' | 'make'>('game');
+  /** Gives the build as it is now, for the wiring diagram. */
+  readonly build = input<() => SaveData | undefined>();
+
+  /** The build the open diagram window shows. */
+  protected readonly diagram = signal<SaveData | null>(null);
+
+  protected openDiagram() {
+    this.diagram.set(this.build()?.() ?? null);
+  }
 }

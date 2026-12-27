@@ -64,6 +64,7 @@ export class GameComponent implements AfterViewInit, OnDestroy {
   protected readonly currentWs = computed(() => this.workspaces().find((w) => w.id === this.wsId()) ?? null);
 
   private engine: EngineHandle | null = null;
+  protected readonly build = () => this.engine?.snapshot().data;
   private destroyed = false;
   private progress: Record<string, MissionProgress> = {};
   /** Latest build of each workspace, including changes not yet sent. */

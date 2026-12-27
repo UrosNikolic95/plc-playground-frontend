@@ -46,7 +46,7 @@ const LABELS: Record<SaveState, string> = {
         <a class="btn" routerLink="/missions">All player missions</a>
       </div>
     </header>
-    <app-workbench kind="repair">
+    <app-workbench kind="repair" [build]="build">
       @if (mission(); as m) {
         <h2 class="dm-title">{{ m.title }}</h2>
         <p class="dm-by">
@@ -85,6 +85,7 @@ export class RepairMissionComponent implements AfterViewInit, OnDestroy {
   );
 
   private engine: EngineHandle | null = null;
+  protected readonly build = () => this.engine?.snapshot().data;
   private destroyed = false;
   private key = '';
   private readonly queue = new SaveQueue(this.api, (s) => this.saveState.set(s));

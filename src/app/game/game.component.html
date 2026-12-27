@@ -27,7 +27,7 @@
  </div>
 </header>
 
-<app-workbench>
+<app-workbench [build]="build">
    <h2><label for="mission">Mission or example</label></h2>
    <select id="mission"></select>
    @if (mid() === 'free') {
