@@ -389,17 +389,18 @@ function tryMachines(){
 }
 
 /* ---------- snapping ---------- */
-function snap(t,cx,cy,self,nb=true){
+// host: car = ids of the parts carried along, gw = width of the part with the modules plugged in to its right
+function snap(t,cx,cy,self,nb=true,car=[],gw=P[t].w){
  const d=P[t];let x=cx-d.w/2,y=cy-d.h/2,on=null;
  if(t==='lvl')for(const k of items)if(k.t==='tank'&&Math.abs(cx-(k.x+k.w))<45&&cy>=k.y&&cy<=k.y+k.h)return{x:k.x+k.w-8,y:clamp(Math.round(cy)-21,k.y+12-21,k.y+k.h-17-21),on:null};
  if(d.k==='dev'){
   let best=1e9;
   for(const r of items)if(kind(r.t)==='rail'&&r.id!==self){const dy=Math.abs(cy-(r.y+r.h/2));if(dy<d.h/2+20&&cx>=r.x-10&&cx<=r.x+r.w+10&&dy<best){best=dy;on=r}}
   if(on){
-   const rc=on.y+on.h/2;y=rc-d.h/2;x=clamp(Math.round(x/G)*G,on.x,on.x+on.w-d.w);
+   const rc=on.y+on.h/2;y=rc-d.h/2;x=clamp(Math.round(x/G)*G,on.x,on.x+on.w-gw);
    if(nb){let bd=14,nx=null;
-    for(const o of items)if(o.id!==self&&kind(o.t)==='dev'&&Math.abs(o.y+o.h/2-rc)<.5)
-     for(const e of[o.x+o.w,o.x-d.w]){const dd=Math.abs(x-e);if(dd<bd&&e>=on.x-.5&&e+d.w<=on.x+on.w+.5){bd=dd;nx=e}}
+    for(const o of items)if(o.id!==self&&!car.includes(o.id)&&kind(o.t)==='dev'&&Math.abs(o.y+o.h/2-rc)<.5)
+     for(const e of[o.x+o.w,o.x-gw]){const dd=Math.abs(x-e);if(dd<bd&&e>=on.x-.5&&e+gw<=on.x+on.w+.5){bd=dd;nx=e}}
     if(nx!==null)x=nx;}
    return{x,y,on};
   }
@@ -408,7 +409,14 @@ function snap(t,cx,cy,self,nb=true){
   if(b)return{x:b.x,y:b.y+b.h/2-d.h/2,on:b};x=Math.round(x/G)*G;y=Math.round(y/G)*G;
  }else{x=Math.round(x/10)*10;y=Math.round(y/10)*10}
  const Z=d.k==='fld'?MA:PL;
- return{x:clamp(x,Z.x,Z.x+Z.w-d.w),y:clamp(y,Z.y,Z.y+Z.h-d.h),on:null};
+ return{x:clamp(x,Z.x,Z.x+Z.w-gw),y:clamp(y,Z.y,Z.y+Z.h-d.h),on:null};
+}
+
+// host: the I/O modules plugged in to the right of a CPU, in order
+function plugged(cpu){
+ const l=[];let cur=cpu.x+cpu.w,f;
+ while((f=items.find(i=>['di','dq','ai'].includes(i.t)&&!l.includes(i)&&Math.abs(i.x-cur)<1&&Math.abs(i.y+i.h/2-cpu.y-cpu.h/2)<1))){l.push(f);cur+=f.w}
+ return l;
 }
 
 /* ---------- wires ---------- */
@@ -718,7 +726,7 @@ world.addEventListener('pointerdown',e=>{
  const it=byId(+el.dataset.id);if(!it)return;
  sel=it.id;
  drag={it,ox:p.x-(it.x+it.w/2),oy:p.y-(it.y+it.h/2),snap:JSON.stringify({items,wires}),moved:false,
-  car:kind(it.t)==='rail'?items.filter(o=>V.rail.get(o.id)===it.id||(kind(o.t)==='jmp'&&jOnRail(o,it))).map(o=>({o,dx:o.x-it.x,dy:o.y-it.y})):it.t==='tank'?items.filter(o=>o.t==='lvl'&&tankOf(o)===it).map(o=>({o,dx:o.x-it.x,dy:o.y-it.y})):[]};
+  car:it.t==='cpu'?plugged(it).map(o=>({o,dx:o.x-it.x,dy:o.y-it.y})):kind(it.t)==='rail'?items.filter(o=>V.rail.get(o.id)===it.id||(kind(o.t)==='jmp'&&jOnRail(o,it))).map(o=>({o,dx:o.x-it.x,dy:o.y-it.y})):it.t==='tank'?items.filter(o=>o.t==='lvl'&&tankOf(o)===it).map(o=>({o,dx:o.x-it.x,dy:o.y-it.y})):[]};
  try{world.setPointerCapture(e.pointerId)}catch(_){}
  e.preventDefault();sync();
 });
@@ -727,7 +735,7 @@ on(window,'pointermove',e=>{
  const p=pt(e);lastP=p;
  if(mode==='wire'){moveRub(p);const pe=e.target.closest&&e.target.closest('.pt');if(pe&&!wStart)status('Screw: <b>'+pname(pe.dataset.k)+'</b>');return}
  if(drag){
-  const{it,car}=drag,r=snap(it.t,p.x-drag.ox,p.y-drag.oy,it.id);
+  const{it,car}=drag,r=snap(it.t,p.x-drag.ox,p.y-drag.oy,it.id,true,car.map(c=>c.o.id),it.t==='cpu'?car.reduce((a,c)=>a+c.o.w,it.w):it.w);
   if(car.length){const Z=kind(it.t)==='fld'?MA:PL,lo=Math.max(Z.y,...car.map(c=>Z.y-c.dy)),hi=Math.min(Z.y+Z.h-it.h,...car.map(c=>Z.y+Z.h-c.dy-c.o.h));r.y=clamp(r.y,lo,hi)}
   if(r.x!==it.x||r.y!==it.y){it.x=r.x;it.y=r.y;car.forEach(c=>{c.o.x=it.x+c.dx;c.o.y=it.y+c.dy});drag.moved=true;sync()}
   return;

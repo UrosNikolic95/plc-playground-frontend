@@ -264,3 +264,59 @@ describe('Loading another build', () => {
     expect(engine.snapshot().data.wires.length).toBe(start.wires.length);
   });
 });
+
+describe('Moving the PLC', () => {
+  /** Drags from one world point to another; the stage has no size here, so its scale stays at 0.6. */
+  function drag(id: number, dx: number, dy: number) {
+    const at = (type: string, x: number, y: number) =>
+      new MouseEvent(type, { bubbles: true, button: 0, clientX: x * 0.6, clientY: y * 0.6 });
+    const el = root.querySelector(`.it[data-id="${id}"]`)!;
+    el.dispatchEvent(at('pointerdown', 500, 700));
+    window.dispatchEvent(at('pointermove', 500 + dx, 700 + dy));
+    window.dispatchEvent(at('pointerup', 500 + dx, 700 + dy));
+  }
+  const rail = { id: 1, t: 'railL', x: 40, y: 700 };
+  const setup = () => {
+    const d = open('free');
+    engine.setSave('free', {
+      ...d,
+      wires: [],
+      items: [rail, { id: 2, t: 'cpu', x: 100, y: 640 }, { id: 3, t: 'di', x: 220, y: 640 }, { id: 4, t: 'dq', x: 266, y: 640 }, { id: 5, t: 'ai', x: 400, y: 640 }],
+    });
+    // Settle the CPU on the rail's centre line, as if placed by hand.
+    const items = engine.snapshot().data.items;
+    const w = root.querySelector<HTMLElement>('.it[data-id="1"]')!;
+    const y = 700 + parseFloat(w.style.height) / 2 - 80;
+    engine.setSave('free', { ...d, wires: [], items: items.map((i) => (i.id === 1 ? i : { ...i, y })) });
+  };
+  const pos = () => Object.fromEntries(engine.snapshot().data.items.map((i) => [i.id, [i.x, i.y]]));
+
+  it('carries the modules plugged in to it, and only those', () => {
+    setup();
+    const a = pos();
+    drag(2, 10, 0);
+    const b = pos();
+    expect(b[2]).toEqual([110, a[2][1]]);
+    expect(b[3]).toEqual([230, a[3][1]]);
+    expect(b[4]).toEqual([276, a[4][1]]);
+    expect(b[5]).toEqual(a[5]);
+  });
+
+  it('keeps the whole group on the rail', () => {
+    setup();
+    drag(2, 450, 0); // still over the rail, but too far right for the modules
+    const b = pos();
+    const w = parseFloat(root.querySelector<HTMLElement>('.it[data-id="1"]')!.style.width);
+    expect(b[4][0] + 46).toBeLessThanOrEqual(rail.x + w);
+    expect(b[4][0] - b[2][0]).toBe(166);
+  });
+
+  it('leaves the PLC where it is when a module is pulled off', () => {
+    setup();
+    const a = pos();
+    drag(4, 200, 0);
+    const b = pos();
+    expect(b[4]).not.toEqual(a[4]);
+    expect([b[2], b[3]]).toEqual([a[2], a[3]]);
+  });
+});

@@ -14,8 +14,21 @@
     <button type="button" id="m-wire" data-m="wire" aria-pressed="false">Wire</button>
     <button type="button" id="m-op" data-m="op" aria-pressed="false">Operate</button>
    </div>
+   <div class="ctl">
+    @if (kind() !== 'game') {
+     <button class="btn pri" id="fault" type="button" disabled></button>
+    }
+    <button class="btn" id="undo" type="button">Undo</button>
+    <button class="btn" id="del" type="button">{{ kind() === 'make' ? 'Remove wire' : 'Delete' }}</button>
+    @if (kind() === 'game') {
+     <button class="btn" id="clear" type="button">Clear all</button>
+    }
+   </div>
    <div id="wcols" role="group" aria-label="Wire colour"></div>
+   <div id="status" aria-live="polite"></div>
   </div>
+  <!-- Scrolls under the buttons on wide screens. -->
+  <div class="scroll">
   <div id="stage">
    <div id="world">
     <div id="mz"><b>Machine diagram</b><span>Field devices: buttons, sensors, tanks, motors</span></div>
@@ -27,17 +40,6 @@
    <!-- Over the stage, not in the flow: showing it must not shift the page. -->
    <div id="alarm" role="alert"></div>
   </div>
-  <div class="ctl">
-   @if (kind() !== 'game') {
-    <button class="btn pri" id="fault" type="button" disabled></button>
-   }
-   <button class="btn" id="undo" type="button">Undo</button>
-   <button class="btn" id="del" type="button">{{ kind() === 'make' ? 'Remove wire' : 'Delete' }}</button>
-   @if (kind() === 'game') {
-    <button class="btn" id="clear" type="button">Clear all</button>
-   }
-   <div id="status" aria-live="polite"></div>
-  </div>
   @switch (kind()) {
    @case ('make') {
     <p class="tip">Click a wire to burn or remove it. Click a part to break it. To wire something wrong, remove its wire, then click one screw and another. A burnt wire and a broken part look normal to the players who repair the machine. Try the result in Operate.</p>
@@ -46,9 +48,10 @@
     <p class="tip">Try the machine in Operate and watch the I/O list. In Wire, each screw shows its live potential (red +24 V, blue 0 V, brown phase, white nothing): a wire with different colours at its ends carries nothing. Select a wire or a part and press Replace to put in a new one; you can also remove wires and run new ones. Ctrl+Z undoes.</p>
    }
    @default {
-    <p class="tip">Build: place and drag parts; moving a rail carries its parts. Wire: click a screw, then another. Each screw takes one wire (a black dot marks a used one); branch through a distribution block or a jumper-bridged terminal row. Screws show live potential (red +24 V, blue 0 V, brown phase). Operate: hold push buttons, click switches and sensors. Esc cancels, Delete removes, Ctrl+Z undoes.</p>
+    <p class="tip">Build: place and drag parts; moving a rail carries its parts, and moving the PLC carries the modules plugged in to it. Wire: click a screw, then another. Each screw takes one wire (a black dot marks a used one); branch through a distribution block or a jumper-bridged terminal row. Screws show live potential (red +24 V, blue 0 V, brown phase). Operate: hold push buttons, click switches and sensors. Esc cancels, Delete removes, Ctrl+Z undoes.</p>
    }
   }
+  </div>
  </section>
 
  <aside id="side">

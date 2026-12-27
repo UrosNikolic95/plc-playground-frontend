@@ -72,7 +72,7 @@ button:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px sol
 }
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes belt{to{stroke-dashoffset:-16}}
-.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .btn{min-height:44px;padding:0 16px;border-radius:6px;border:1px solid var(--line);background:var(--btn);color:var(--ink);font:600 15px Barlow,sans-serif;cursor:pointer}
 .btn:hover{border-color:#6b757d}
 .btn.pri{background:var(--acc);color:#151515;border-color:var(--acc)}
@@ -192,11 +192,19 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
  .play{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
  .play>header{flex:none}
  .play>app-workbench>main{flex:1;min-height:0;width:100%;grid-template-rows:minmax(0,1fr);align-items:stretch;padding-bottom:16px}
- #bar,.play>app-workbench>main>section,#side{min-height:0;overflow-y:auto;overscroll-behavior:contain}
+ .play>app-workbench>main>section{min-height:0;display:flex;flex-direction:column}
+ .top{flex:none}
+ #bar,.scroll,#side{min-height:0;overflow-y:auto;overscroll-behavior:contain}
  #bar{position:static;max-height:none}
  /* A steady gutter keeps the stage width, and so its scale, from jumping when a scrollbar appears. */
- .play>app-workbench>main>section{scrollbar-gutter:stable;padding:0 2px 28px}
+ .scroll{flex:1;scrollbar-gutter:stable;padding:0 2px 28px}
  #side{scrollbar-gutter:stable;padding-right:2px}
+}
+/* Two lines are kept for the status, so a longer message does not shift the stage. */
+.top #status{flex:1 0 100%;min-height:2.7em}
+/* The page scrolls here: the buttons stick to its top where there is room for them. */
+@media(min-width:700px) and (max-width:1200px) and (min-height:600px){
+ .top{position:sticky;top:0;z-index:20;background:var(--bg);padding:10px 0;margin-bottom:2px}
 }
 .rank{display:block;max-width:760px;margin:auto;padding:28px 16px 48px}
 .rank-top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:18px}
