@@ -221,6 +221,7 @@ a.btn.pri,header a.btn{white-space:nowrap}
 .rank th:first-child,.rank td:first-child{width:70px}
 .rank th:last-child,.rank td:last-child{text-align:right}
 .rank tr.me td{background:#3d3a22}
+.rank.stats table{margin-bottom:26px}.rank.stats th:first-child{width:auto;font-size:16px;border-bottom-color:#2f353a}.rank.stats tr:last-child th{border-bottom:0}
 .rank .you{margin-left:8px;font-size:12px;font-weight:600;color:#151515;background:var(--acc);border-radius:4px;padding:1px 6px}
 /* Suggestions */
 .sugg h2{margin-top:30px}

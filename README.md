@@ -28,6 +28,7 @@ npm test         # vitest unit tests
 - `src/app/missions` – debugging missions made by players: `/missions` lists them, `/missions/new` makes one from a copy of any
   working workspace, `/missions/<id>` repairs one. The engine runs with `debug`: burnt wires and broken parts, and a
   repair passes when the machine answers every button, sensor and tank level as the original does.
+- `src/app/stats` – `/statistics`, the developer's page with visits, API calls and users; also reports each visit.
 - `src/app/core` – API types and service, auth (JWT in localStorage, interceptor, guards), save queue.
 
 Names, help text and mission briefs come from the backend catalog.

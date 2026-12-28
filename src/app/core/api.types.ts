@@ -86,6 +86,18 @@ export interface ReviewedSuggestion extends OwnSuggestion {
   updatedAt: string;
 }
 
+/** Site-wide usage, for the developer. */
+export interface SiteStats {
+  visits: number;
+  apiCalls: number;
+  /** When visits and API calls began to be counted (ISO string). */
+  countingSince: string | null;
+  registeredUsers: number;
+  active7Days: number;
+  active30Days: number;
+  activeYear: number;
+}
+
 export interface Session {
   accessToken: string;
   user: PublicUser;

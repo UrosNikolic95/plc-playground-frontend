@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { DebugMission, DebugMissionSummary, MissionSource, MissionSourceBuild, NewDebugMission, Catalog, MissionProgress, PassResult, PublicUser, Rankings, RankingKind, SaveData, Workspace, OwnSuggestion, ReviewedSuggestion, SuggestionStatus, OwnSkillPage, SkillPage, SkillProfileInput } from './api.types';
+import { DebugMission, DebugMissionSummary, MissionSource, MissionSourceBuild, NewDebugMission, Catalog, MissionProgress, PassResult, PublicUser, Rankings, RankingKind, SaveData, Workspace, OwnSuggestion, ReviewedSuggestion, SuggestionStatus, OwnSkillPage, SkillPage, SkillProfileInput, SiteStats } from './api.types';
 
 /** Save-queue keys: `ws:<id>` a free-build workspace, `dm:<id>` a repair of a debugging mission, otherwise a mission id. */
 const WS = 'ws:';
@@ -131,6 +131,17 @@ export class GameApiService {
   /** Its author or the developer only. */
   deleteMission(id: string) {
     return firstValueFrom(this.http.delete<void>(`/api/debug-missions/${id}`));
+  }
+
+  /* ---------- statistics ---------- */
+
+  recordVisit() {
+    return firstValueFrom(this.http.post<void>('/api/stats/visit', {}));
+  }
+
+  /** Developer only. */
+  siteStats() {
+    return firstValueFrom(this.http.get<SiteStats>('/api/stats'));
   }
 
   /* ---------- suggestions ---------- */

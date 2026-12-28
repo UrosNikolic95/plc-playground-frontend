@@ -17,6 +17,7 @@
   <a class="btn" routerLink="/suggest" title="Send the developer an idea or a bug report">Suggest</a>
   @if (member && auth.user()?.isDeveloper) {
    <a class="btn" routerLink="/suggestions">Review suggestions</a>
+   <a class="btn" routerLink="/statistics">Statistics</a>
   }
   @if (member) {
    <a class="who" routerLink="/account" title="Account and password">{{ auth.user()?.username }}</a>

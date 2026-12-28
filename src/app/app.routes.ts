@@ -67,6 +67,13 @@ export const routes: Routes = [
     loadComponent: () => import('./suggestions/review.component').then((m) => m.ReviewSuggestionsComponent),
     title: 'Review suggestions · PLC playground',
   },
+  // Developer only, like the suggestions.
+  {
+    path: 'statistics',
+    canActivate: [authGuard],
+    loadComponent: () => import('./stats/stats.component').then((m) => m.StatsComponent),
+    title: 'Site statistics · PLC playground',
+  },
   {
     path: 'login',
     canActivate: [guestGuard],
