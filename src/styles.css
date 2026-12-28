@@ -310,9 +310,12 @@ html:has(.vw[open]){overflow:hidden}
 /* The wiring diagram */
 .dg{width:calc(100vw - 24px)}
 .dg-act{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
-.dg-body{flex:1;min-height:0;overflow:auto;scrollbar-gutter:stable;overscroll-behavior:contain;padding:12px}
+.dg-hint{align-self:center;color:var(--mut);font-size:14px}
+.dg-body{position:relative;flex:1;min-height:0;overflow:hidden;touch-action:none;user-select:none;cursor:grab}
+.dg-body.dragging{cursor:grabbing}
+.dg-body p{padding:12px;cursor:default}
 .dg-body:focus-visible{outline:3px solid var(--acc);outline-offset:-3px}
-.dg-body img{display:block;max-width:none;height:auto;margin:0 auto}
+.dg-body img{position:absolute;left:0;top:0;max-width:none;height:auto;transform-origin:0 0}
 
 /* Debugging missions */
 app-workbench{display:contents}
